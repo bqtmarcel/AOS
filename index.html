@@ -2368,7 +2368,7 @@ ACT.dayEdit = el=>{ const d=el.dataset.d; const b=plBlockAt(d); if(!b) return;
     (saved?'<div class="note warn small">Für diesen Tag ist schon „'+esc(saved.name)+'“ gespeichert. Die verschiebst du unter Training → Verschieben / Auslassen.</div>':'')+
     '<div>'+opt('none','Kein Training',cur.changed&&!cur.tpl)+b.templates.map(t=>opt(t.id, t.id+(done.includes(t.id)?' ✓':''), cur.changed&&cur.tpl===t.id)).join('')+'</div>'+
     (cur.changed?'<p><button class="link" data-act="dayEditSet" data-d="'+d+'" data-v="reset">Wie im Plan</button></p>':'')+
-    '<p class="small muted">Verpasste Einheiten werden nicht nachgeholt. Willst du eine Einheit verlegen, setz den alten Tag auf „Kein Training“ und wähl sie am neuen Tag aus. Einheiten mit ✓ sind diese Woche schon erledigt.</p>',
+    '<p class="small muted">Verpasste Einheiten werden nicht nachgeholt; ihre wichtigsten Übungen verteilt AOS auf die übrigen Einheiten der Woche. Willst du eine Einheit verlegen, setz den alten Tag auf „Kein Training“ und wähl sie am neuen Tag aus. Einheiten mit ✓ sind diese Woche schon erledigt.</p>',
     '<button data-act="closeDlg">Schließen</button>'); };
 ACT.dayEditSet = el=>{ const d=el.dataset.d, v=el.dataset.v; const key='sched|'+d;
   if(v==='reset') delete S.suggestionDecisions[key];
@@ -2391,7 +2391,9 @@ function plWeekPlan(b, week){
   // Übungen, die diese Woche schon gemacht wurden (egal in welcher Einheit)
   const doneSlots=new Set(mine.filter(isDone).flatMap(s=>(s.plan||[]).map(p=>p.planner&&p.planner.slotId).filter(Boolean)));
   const ovw=(b.week_overrides||{})[week]; const fixedOut=(ovw&&!ovw.wander&&ovw.skipped)||[];   // Spielwoche: gestrichene Einheiten wandern nicht
-  // Offene Einheiten rücken der Reihe nach auf: Fällt Mo (D1) aus, ist Mi D1 statt D2. Selbst gewählte oder schon gespeicherte Einheiten bleiben.
+  // Jeder Tag behält seine Einheit laut Wochenplan (Name bleibt). Ausgefallene Einheiten rücken nicht auf, ihre wichtigsten Übungen
+  // werden unten nach Priorität auf die verbleibenden Einheiten verteilt. Ist die Einheit des Tages schon erledigt, kommt die nächste offene,
+  // die nicht später in der Woche ohnehin geplant ist. Selbst gewählte oder schon gespeicherte Einheiten bleiben.
   const slots=[];
   for(let i=0;i<7;i++){ const d=addDays(mon,i); if(d<today || doneDates.has(d)) continue; const sc=plScheduledAt(b,d);
     const saved=mine.find(s=>s.status==='geplant' && s.plannedDate===d);
@@ -2399,7 +2401,12 @@ function plWeekPlan(b, week){
   const fixedT=slots.filter(x=>x.fixed).map(x=>x.tpl);
   const queue=(b.session_order||[]).filter(t=>!done.includes(t) && !((ovw&&ovw.skipped)||[]).includes(t) && !fixedT.includes(t));
   const upcoming=[];
-  slots.forEach(x=>{ const t=x.fixed?x.tpl:queue.shift(); if(t && !done.includes(t) && !upcoming.some(u=>u.tpl===t)) upcoming.push({ date:x.date, tpl:t, was:x.tpl }); });
+  slots.forEach((x,k)=>{ let t=null;
+    if(x.fixed) t=x.tpl;
+    else if(queue.includes(x.tpl)) t=x.tpl;
+    else if(x.tpl){ const later=new Set(slots.slice(k+1).filter(y=>!y.fixed).map(y=>y.tpl)); t=queue.find(q=>!later.has(q))||null; }
+    if(t && queue.includes(t)) queue.splice(queue.indexOf(t),1);
+    if(t && !done.includes(t) && !upcoming.some(u=>u.tpl===t)) upcoming.push({ date:x.date, tpl:t, was:x.tpl }); });
   const present=new Set(done.concat(upcoming.map(u=>u.tpl), fixedOut));
   const full=(b.session_order||[]).filter(t=>!fixedOut.includes(t)).length;
   const missing=(b.session_order||[]).filter(t=>!present.has(t) && (plTemplate(b,t)||{slots:[]}).slots.some(sl=>(sl.dose||{})[week] && !doneSlots.has(sl.id)));
@@ -2579,11 +2586,12 @@ function plDue(date){
   r.remaining=(b.session_order||[]).filter(t=>!skipped.includes(t) && !done.includes(t));
   const sc=plScheduledAt(b,date); const scheduled=sc.tpl; r.changed=sc.changed;
   const up=date>=todayISO() && scheduled && !sc.changed && !r.doneToday ? plWeekPlan(b,r.week).upcoming.find(u=>u.date===date) : null;
-  if(up && up.tpl!==scheduled){ r.tpl=up.tpl; r.why=up.tpl+' statt '+scheduled+': Ausgefallenes wird nicht nachgeholt, die offenen Einheiten rücken der Reihe nach auf.'; }
+  if(up && up.tpl!==scheduled){ r.tpl=up.tpl; r.why=up.tpl+' statt '+scheduled+': '+scheduled+' ist diese Woche schon erledigt, '+up.tpl+' ist die nächste offene Einheit.'; }
   else if(scheduled && (r.remaining.includes(scheduled) || (sc.changed && !done.includes(scheduled)))){ r.tpl=scheduled; r.why=sc.changed?'von dir für diesen Tag geändert':'laut Wochenplan ('+WD_LONG[weekdayOf(date)]+(ov?', '+ov.note:'')+')'; }
   else if(scheduled){ r.tpl=r.remaining[0]||null; r.why=scheduled+' ist diese Woche schon erledigt'+(r.tpl?' → nächste offene Einheit '+r.tpl:'')+'. Verpasstes wird nicht nachgeholt.'; }
   else { r.offday=true; r.tpl=r.remaining[0]||null; r.why=(sc.changed?'Diesen Tag hast du trainingsfrei gesetzt.':'Heute ist laut Wochenplan kein Trainingstag.')+(r.tpl?' Du kannst die nächste offene Einheit ('+r.tpl+') trotzdem starten.':''); }
   if(skipped.length) r.warnings.push('Diese Woche entfällt '+skipped.join(', ')+' (kein Nachholen).');
+  if(up){ const wp=plWeekPlan(b,r.week); const miss=wp.missing.filter(x=>!skipped.includes(x)); if(miss.length && wp.redistributed) r.warnings.push(miss.join(', ')+' '+(miss.length>1?'sind':'ist')+' diese Woche ausgefallen: '+r.tpl+' bleibt '+r.tpl+', nimmt aber die wichtigsten Übungen daraus mit auf.'); }
   // Gleicher Schwerpunkt an aufeinanderfolgenden Tagen (5.1 Punkt 4)
   const t=plTemplate(b, r.tpl); const yest=mine.find(s=>isDone(s) && sessionDate(s)===addDays(date,-1));
   if(t && yest){ const yt=plTemplate(b, yest.planner.templateId); if(yt && yt.group===t.group) r.warnings.push('Gestern war schon eine '+(t.group==='lower'?'Unterkörper':'Oberkörper')+'-Einheit ('+yt.id+'). Überleg, ob du heute pausierst oder tauschst.'); }

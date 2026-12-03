@@ -112,14 +112,19 @@ FLOW = """(async()=>{
     const di=types.findIndex(t=>t==='D'||t==='DT');
     if(di>=0){ S.profile.entry={ stage:2, start:addDays(P2.start,di*7) }; apReplan(); b=blk(); if(!/zählt als dein Einstieg/.test(b.week_wave[di+1])) return 'Stufe 2: Team-Entlastung zählt nicht als Einstieg'; }
     S.profile=kp; apReplan(); }
-  // Ausgefallene Einheit: die offenen rücken der Reihe nach auf (Mo frei → Mi D1, Do D2, Fr D3)
+  // Ausgefallene Einheit: Namen bleiben laut Wochenplan, Übungen der ausgefallenen Einheiten werden verteilt
   { const mon=addDays(mondayOf(todayISO()),7); const kd=clone(S.suggestionDecisions||{});
-    const b={ id:'AUFR', start:mon, weeks:1, session_order:['D1','D2','D3','D4'], week_schedule:{MON:'D1',WED:'D2',THU:'D3',FRI:'D4'}, templates:['D1','D2','D3','D4'].map(id=>({ id, group:'full', slots:[] })) };
+    const ids=Object.keys(REF.exMap); const sl=(id,ex,role,prio)=>({ id, role, prio, candidates:[ex], dose:{1:[3,'5']} });
+    const b={ id:'AUFR', start:mon, weeks:1, session_order:['D1','D2','D3','D4'], week_schedule:{MON:'D1',TUE:'D2',THU:'D3',FRI:'D4'},
+      templates:[ { id:'D1', group:'lower', slots:[sl('D1-1',ids[0],'main',1)] }, { id:'D2', group:'upper', slots:[sl('D2-1',ids[1],'main',1)] },
+                  { id:'D3', group:'lower', slots:[sl('D3-1',ids[2],'assistance',3)] }, { id:'D4', group:'upper', slots:[sl('D4-1',ids[3],'assistance',3)] } ] };
     const lbl=()=>plWeekPlan(b,1).upcoming.map(u=>WD_LONG[weekdayOf(u.date)].slice(0,2)+u.tpl).join(' ');
-    if(lbl()!=='MoD1 MiD2 DoD3 FrD4') return 'Aufrücken: Normalwoche falsch ('+lbl()+')';
-    S.suggestionDecisions=Object.assign({}, kd, { ['sched|'+mon]:{ status:'geändert', tpl:null } });
-    const got=lbl(); S.suggestionDecisions=kd;
-    if(got!=='MiD1 DoD2 FrD3') return 'Aufrücken: nach abgesagtem Montag falsch ('+got+')'; }
+    if(lbl()!=='MoD1 DiD2 DoD3 FrD4') return 'Ausfall: Normalwoche falsch ('+lbl()+')';
+    S.suggestionDecisions=Object.assign({}, kd, { ['sched|'+mon]:{ status:'geändert', tpl:null }, ['sched|'+addDays(mon,1)]:{ status:'geändert', tpl:null } });
+    const got=lbl(); const wp=plWeekPlan(b,1); S.suggestionDecisions=kd;
+    if(got!=='DoD3 FrD4') return 'Ausfall: Namen nach 2 ausgefallenen Tagen falsch ('+got+')';
+    const has=(t,id)=>(wp.assign[t]||[]).some(x=>x.sl.id===id);
+    if(!(wp.redistributed && has('D3','D1-1') && has('D4','D2-1') && has('D3','D3-1'))) return 'Ausfall: wichtigste Übungen aus D1/D2 nicht verteilt ('+JSON.stringify(Object.fromEntries(Object.entries(wp.assign).map(([k,v])=>[k,v.map(x=>x.sl.id)])))+')'; }
   // M4.2: Onboarding für neue Athleten
   { const kp=clone(S.profile), kt=clone(S.tests), kb=clone(S.bodyweight), kv=ui.view;
     S.profile.positions=[]; delete S.profile.onboarded; delete S.profile.entry; ACT.obOpen(); if(!document.getElementById('onboarding')) return 'Onboarding erscheint nicht';
