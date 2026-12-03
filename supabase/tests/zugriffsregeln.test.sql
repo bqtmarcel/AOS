@@ -70,7 +70,7 @@ select throws_ok($$ insert into public.rankings (athlete_id, discipline, value) 
 select throws_ok($$ select * from public.admin_users() $$, '42501', null, 'Admin-Übersicht nur für den Admin');
 reset role; set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-00000000000b","role":"authenticated"}', true);
-select is((select count(*)::int from public.rankings), 1, 'Andere Athleten sehen die Rangliste');
+select is((select count(*)::int from public.rankings where athlete_id = '00000000-0000-4000-a000-00000000000a'), 1, 'Andere Athleten sehen die Rangliste');
 select is(pg_temp.zeilen($q$ update public.rankings set value = 1 where athlete_id = '00000000-0000-4000-a000-00000000000a' $q$), 0, 'Fremde Ranglisten-Einträge bleiben unverändert');
 select lives_ok($$ select public.delete_me() $$, 'Athlet löscht sein Konto');
 
