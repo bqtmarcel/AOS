@@ -60,6 +60,8 @@ Aufwand: **S** = unter 1 Stunde · **M** = einige Stunden · **L** = mehr als ei
 
 ## 3. Ernährung
 
+> Seit 03.12.2026 in der App deaktiviert (`NUTRITION_ON = false` in `index.html`): Code und gespeicherte Daten bleiben, Navigation, Ansicht, Kalorien auf Heute und Ernährung im Wochenrückblick sind aus. Wird nach Überarbeitung wieder eingeschaltet.
+
 | # | Idee | Nutzen | Prio | Aufwand |
 |---|---|---|---|---|
 | E1 | **Kalorienziel automatisch anpassen** nach Gewichtstrend (Spezifikation 4.4), mit Begründung | Weniger Nachrechnen | ✅ erledigt | M |
@@ -89,6 +91,7 @@ Aufwand: **S** = unter 1 Stunde · **M** = einige Stunden · **L** = mehr als ei
 |---|---|---|---|---|
 | W1 | **CSS zusammenführen**: Die Gestaltung besteht aus mehreren übereinanderliegenden Schichten (Grundlayout, Design, Variante B, Red Tigers, Chrome Glass) mit vielen Überschreibungen und `!important`. Eine Schicht mit klaren Variablen | Änderungen am Design werden einfacher und sicherer | ✅ erledigt (15.11.: 44 Regeln und 236 Deklarationen entfernt, die überall überschrieben wurden; jede Ansicht und jeder Dialog in iPhone- und Laptop-Breite pixelgleich geprüft) | M |
 | W9 | **Design monochrom (Anthrazit, metallisch)** nach unslop: keine Glas-Effekte, Leuchten, Verläufe zwischen Farben, Großbuchstaben-Labels oder Kapitelnummern; einziger Farbfleck ist das blinkende T, Tigerlogo monochrom; Systemschrift, Ziffern in Mono | Ruhiger, eigenständiger Look | ✅ erledigt 19.11.2026 | M |
+| W10 | **Glanz-Ebene und übersichtliche Übungskarten** (löst W9 teilweise ab, auf Wunsch): Chrom-Knöpfe mit Lichtkante, Lackflächen, Glas für Navigation (Kopf nur am Laptop), weiterhin monochrom, einziger Farbfleck bleibt das T. Jede Übung zeigt Sätze × Wdh, Last, RPE und Pause als feste Leiste; Hinweise je Übung und zur Einheit eingeklappt mit Vorschau, Aufwärmen bleibt sichtbar | Aufregender Look, Eckdaten auf einen Blick | ✅ erledigt 03.12.2026 | M |
 | W2 | **Automatischer Klicktest** (Playwright) als GitHub Action: alle Ansichten in iPhone- und Laptop-Breite öffnen, jeden Button einmal antippen, Fehler melden – mit neutralen Testdaten | Fehler vor dem Ausrollen finden | ✅ erledigt | M |
 | W3 | **Altfelder im Datenmodell prüfen** (z. B. `blocks`, `unavailable`, `suggestionDecisions` aus der alten Planverwaltung): was wird noch gebraucht, was kann per `migrate()` entfernt werden | Kleinere Datei, weniger Verwirrung | ✅ erledigt | M |
 | W4 | **`index.html` aufteilen** (z. B. `css/`, `js/kern.js`, `js/training.js` …), weiterhin ohne Build-Schritt | Übersichtlicher bei weiterem Wachstum | ⏸ zurückgestellt: kein sichtbarer Nutzen, erhöht das Risiko beim Zwischenspeichern; sinnvoll erst bei deutlich mehr Code | M |
