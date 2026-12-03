@@ -1,6 +1,6 @@
 -- AOS · automatischer Test der Zugriffsregeln (Roadmap M1.2). Läuft in einer Transaktion und wird zurückgerollt.
 begin;
-select plan(22);
+select plan(28);
 
 -- Hilfsfunktion: Anzahl der Zeilen, die eine Änderung tatsächlich betroffen hat (Zugriffsregeln filtern still)
 create function pg_temp.zeilen(q text) returns int language plpgsql as $f$
@@ -32,6 +32,8 @@ update public.records set data = '{"v":2}', updated_at = '2026-11-21T11:00:00Z' 
 select is((select data->>'v' from public.records where key = 'sessions:t1'), '2', 'Neuerer Stand wird übernommen');
 select is((select count(*)::int from public.team_season), 1, 'Athlet liest die Teamdaten');
 select is(pg_temp.zeilen($q$ update public.team_season set data = '{"x":1}' $q$), 0, 'Athlet ändert keine Teamdaten');
+select is(pg_temp.zeilen($q$ update public.profiles set name = 'Athlet A' where id = '00000000-0000-4000-a000-00000000000a' $q$), 1,
+  'Athlet ändert den eigenen Namen (Trigger feuert trotz entzogener Aufrufrechte)');
 
 -- ---- Athlet B ----
 reset role; set local role authenticated;
@@ -56,6 +58,7 @@ select is(pg_temp.zeilen($q$ update public.profiles set name = 'x' where id = '0
 -- ---- ohne Anmeldung ----
 reset role; set local role anon;
 select throws_ok($$ select count(*) from public.records $$, '42501', null, 'Ohne Anmeldung kein Zugriff');
+select throws_ok($$ select private.has_role('admin') $$, '42501', null, 'Ohne Anmeldung keine Rollen-Abfrage');
 
 reset role;
 
@@ -70,6 +73,14 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-0000000
 select is((select count(*)::int from public.rankings), 1, 'Andere Athleten sehen die Rangliste');
 select is(pg_temp.zeilen($q$ update public.rankings set value = 1 where athlete_id = '00000000-0000-4000-a000-00000000000a' $q$), 0, 'Fremde Ranglisten-Einträge bleiben unverändert');
 select lives_ok($$ select public.delete_me() $$, 'Athlet löscht sein Konto');
+
+-- ---- Härtung: interne Funktionen nicht über die API aufrufbar ----
+reset role;
+select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('has_role','is_active')),
+  'Rollen-Hilfsfunktionen liegen nicht mehr im öffentlichen Schema');
+select ok(not has_function_privilege('anon', 'public.on_auth_user_created()', 'execute'), 'Trigger-Funktion für neue Konten nicht ohne Anmeldung aufrufbar');
+select ok(not has_function_privilege('authenticated', 'public.profiles_guard()', 'execute'), 'Rollen-Schutz-Trigger nicht direkt aufrufbar');
+select ok(not has_function_privilege('anon', 'private.is_active()', 'execute'), 'Aktiv-Prüfung nicht ohne Anmeldung aufrufbar');
 
 select * from finish();
 rollback;
