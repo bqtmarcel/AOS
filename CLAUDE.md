@@ -1,5 +1,7 @@
 # Hinweise für Claude
 
+- **Skills im Repo** (`.claude/skills/`, Fremdquellen mit Lizenz, nicht von Hand ändern – zum Aktualisieren neu aus der Quelle kopieren): `supabase` + `supabase-postgres-best-practices` (supabase/agent-skills, MIT) für alles an Datenbank, RLS, Auth, Edge Functions; `webapp-testing` (anthropics/skills) für Playwright-Tests nach dem Muster von `tests/smoke.py`; `impeccable` (pbakaus/impeccable, Apache 2.0) für Design-Audit/-Critique vor UI-Änderungen. Der impeccable-Launcher lädt ein Binary aus dem Netz – nur mit Zustimmung ausführen, sonst die Referenzen unter `reference/` direkt lesen. Letzter Audit: `docs/DESIGN_AUDIT_2026-12-03.md`.
+
 - Dieses Repo ist **öffentlich** (GitHub Pages). Niemals persönliche Daten des Athleten hier ablegen: keine Körperwerte, Tests, Lasten, Startwerte, Trainingspläne, Ernährungs- oder Gesundheitsangaben, keine Spezifikationen mit solchen Werten. All das liegt in Supabase (Daten der Athleten) bzw. im privaten Repo `bqtmarcel/AOS_DATA` (Planer- und Datenbankdateien, Spezifikationen, Backup).
 - `seedData()` in `index.html` bleibt neutral. Persönliche Daten liegen seit 21.11.2026 in Supabase (`records` je Athlet); `AOS_DATA/aos-data.json` ist nur noch Archiv.
 - **Supabase:** Struktur und Zugriffsregeln nur über neue Dateien in `supabase/migrations/` (nie bestehende ändern), Tests in `supabase/tests/`; die Action „Datenbank“ spielt beides ein und prüft. Öffentliche Verbindungsdaten in `supabase/projekt.json`; geheime Schlüssel nur in GitHub-Secrets.

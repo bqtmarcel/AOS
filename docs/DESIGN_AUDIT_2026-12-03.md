@@ -1,0 +1,52 @@
+# Design-Audit AOS – 03.12.2026
+
+Methode: impeccable `audit` (Referenz `.claude/skills/impeccable/reference/audit.md`), ohne Engine-Binary (Launcher nicht ausgeführt). Gemessen mit Playwright in iPhone-15-Emulation (Chromium, 393 px, 3×) mit dem neutralen Demo-Plan aus `tests/smoke.py`; alle fünf Ansichten, Hell/Dunkel. Keine JavaScript-Fehler.
+
+## Gesamtwertung
+
+| # | Bereich | Punkte | Wichtigster Befund |
+|---|---|---|---|
+| 1 | Barrierefreiheit | 3 | Viel Text unter 12 px (Datumsachsen, Wochenstreifen, „Tage“) |
+| 2 | Performance | 3 | Eine Datei, keine Fremd-Libraries; 6× `backdrop-filter`, 47 Schatten |
+| 3 | Theming | 2 | 44 Tokens, aber 105 Hex- und 77 rgba-Farben direkt im CSS, 91 Inline-Styles |
+| 4 | Responsive | 3 | Kein Querscrollen, Safe-Area berücksichtigt; Aufklapp-Zeilen nur 20 px hoch antippbar |
+| 5 | Umsetzung/Stimmigkeit | 3 | Eigenständige Linie (Anthrazit + Rot), kleinere Brüche (siehe unten) |
+| **Summe** | | **14/20** | **Gut** – Schwachstelle Theming |
+
+**Stimmigkeit (Verdict): bestanden.** Anthrazit-Metallic mit Rot als einzigem Akzent ist konsequent umgesetzt, kein generischer AI-Look (keine Lila-Verläufe, keine Karten-in-Karten-Orgie). Hell/Dunkel-Einstellung des Geräts wird ignoriert – bewusst nur dunkel, passt.
+
+## Befunde nach Schwere (0× P0, 2× P1, 5× P2, 2× P3)
+
+**[P1] Aufklapp-Zeilen nur 20 px hoch antippbar**
+Ort: alle `<details>`/`summary` in Verlauf und Profil (z. B. „Körpergewicht“, „Persönliche Daten“). Die Karte wirkt ~50 px hoch, antippbar ist aber nur die Textzeile. Am iPhone mit verschwitzten Fingern daneben tippen → nichts passiert. Fix: Padding von `details` auf `summary` verlegen (ganze Karte = Tippfläche, min. 44 px). → `/impeccable adapt`
+
+**[P1] Wichtige Infos hinter „+“ versteckt**
+Verlauf und Profil bestehen fast nur aus zugeklappten Zeilen; Körpergewicht-Kurve, Testverlauf, Ziele sind erst nach Antippen sichtbar. Widerspricht dem Ziel „elementare Infos auf einen Blick“. Fix: je Bereich eine kompakte Vorschau (Mini-Kurve/letzter Wert + Trend) direkt in der Kopfzeile. → `/impeccable distill`, `/impeccable layout`
+
+**[P2] Schrift unter 12 px** – Datumsachsen (11 px), Wochenstreifen (11,5 px), „Tage“ unter dem Countdown (10,6 px), Abschnittsüberschriften (11,8 px). Im Gym auf Armlänge schwer lesbar. Fix: Untergrenze 12 px, Daten-Labels 13 px. → `/impeccable typeset`
+
+**[P2] Hart codierte Farben** – 182 Farbwerte direkt im CSS + 91 Inline-Styles neben 44 Tokens. Jede Design-Änderung (z. B. Rot-Ton) muss an vielen Stellen erfolgen. Fix: Farben auf Tokens umstellen, Inline-Styles in Klassen. → `/impeccable extract`, `/impeccable document`
+
+**[P2] Doppelte Meldung ohne Anmeldung** – Übersicht zeigt „Nicht angemeldet“ als Banner und nochmals als Karten-Titel; der Rest des Bildschirms bleibt leer. Fix: eine Karte mit klarer Anmelde-Aktion. → `/impeccable onboard`
+
+**[P2] Navigation nur mit Symbolen** – Die fünf Tabs unten haben keine sichtbaren Beschriftungen; „Verlauf“ (Kurven-Symbol) und „Plan“ (Kalender) sind nicht selbsterklärend. Fix: kleine Labels unter den Symbolen. → `/impeccable clarify`
+
+**[P2] Unklare Elemente** – grauer Punkt oben rechts (Status?) ohne Erklärung; Titel „A – Unterkörper / B Oberkörper“ an Ruhetagen mischt zwei Einheiten; Phasennamen im Plan sind unterstrichen wie Links. → `/impeccable clarify`
+
+**[P3] Kopfzeile** – „Athlete Operating System“ zweizeilig in 11 px kostet Höhe ohne Nutzen. → `/impeccable distill`
+
+**[P3] Effekte** – 47 Schatten und 6 `backdrop-filter`; aktuell flüssig, bei langen Listen auf älteren iPhones beobachten. → `/impeccable optimize`
+
+## Was gut ist
+- Eigenständige, ruhige Gestaltung; Rot nur für aktiven Tab und Hauptaktion → klare Hierarchie.
+- Große, gut treffbare Auswahl-Buttons im Check-in (Readiness 1–5, Ort, Beschwerden).
+- Countdown + Motto als emotionaler Anker; Wochenstreifen gibt schnellen Überblick.
+- Technik: `lang="de"`, Skip-Link, `prefers-reduced-motion`, `:focus-visible`, Safe-Area, kein Querscrollen, keine JS-Fehler, alle Buttons und Felder haben Namen.
+
+## Empfohlene Reihenfolge
+1. [P1] `/impeccable adapt` – Tippflächen der Aufklapp-Zeilen
+2. [P1] `/impeccable distill` – Vorschauwerte statt versteckter Inhalte
+3. [P2] `/impeccable typeset` – Mindestschriftgröße
+4. [P2] `/impeccable document` + `extract` – DESIGN.md und Farb-Tokens
+5. [P2] `/impeccable clarify` + `onboard` – Labels, Statuspunkt, Anmeldezustand
+6. `/impeccable polish` – Abschluss
