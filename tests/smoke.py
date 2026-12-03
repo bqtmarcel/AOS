@@ -226,6 +226,13 @@ async def run(browser, width):
         ui.ob=null; ui.cob=null; ui.sessionId=null; ui.draft=null; ui.view='plan'; ui.planBlock=b.id; render(); const ok=!!document.querySelector('#main [data-act="startLog"][data-id="free-t"]');
         S.sessions=S.sessions.filter(s=>s.id!=='free-t'); render(); return ok?'ok':'als verpasst angezeigt'; }""")
     if fr != 'ok': errors.append('Plan: freie Einheit ' + fr)
+    # Wochenstreifen: vergangener Tag lässt sich antippen und eine freie Einheit nachtragen (ohne laufenden Timer)
+    pt = await page.evaluate("""()=>{ ui.ob=null; ui.cob=null; ui.sessionId=null; ui.draft=null; ui.view='uebersicht'; render();
+        const c=document.querySelector('.weekstrip [data-act="dayPast"]'); if(!c) return 'ok';   // Montag: noch kein vergangener Tag
+        const d=c.dataset.d; c.click(); const f=document.querySelector('[data-act="dayPastFree"]'); if(!f) return 'Dialog fehlt'; f.click();
+        const s=sessionById(ui.sessionId); const ok=s && s.plannedDate===d && ui.draft.date===d && !ui.draft.startedAt;
+        if(s) S.sessions=S.sessions.filter(x=>x!==s); ui.sessionId=null; ui.draft=null; liveSave(); save(); render(); return ok?'ok':'Datum oder Timer falsch'; }""")
+    if pt != 'ok': errors.append('Wochenstreifen: Nachtragen ' + pt)
     # AOS im Kopf: am Laptop zur Übersicht, am Handy ohne Funktion
     hm = await page.evaluate("()=>{ ui.ob=null; ui.cob=null; ui.sessionId=null; ui.draft=null; ui.view='plan'; render(); document.getElementById('brand').click(); return ui.view; }")
     if width >= 761 and hm != 'uebersicht': errors.append('Kopf: AOS führt nicht zur Übersicht')

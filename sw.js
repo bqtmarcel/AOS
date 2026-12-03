@@ -1,6 +1,6 @@
 /* AOS Service Worker – speichert nur die App-Dateien für den Offline-Start.
    Daten (Supabase, Lebensmitteldatenbanken) laufen nicht über den Service Worker: fremde Adressen werden nicht zwischengespeichert. */
-const CACHE = 'aos-100e1be72812';
+const CACHE = 'aos-bb4ae4ed5a01';
 const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './img/tiger.png?v=1', './img/t.png?v=1'];
 
 self.addEventListener('install', e => {

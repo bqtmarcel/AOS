@@ -1185,7 +1185,7 @@ function startLog(id){
   ui.sessionId=id;
   if(s.log) ui.draft=Object.assign(draftFromLog(s.log),{date:s.plannedDate||todayISO(), location:s.location||''});
   else if(s.draft && Array.isArray(s.draft.exercises)) ui.draft=clone(s.draft);   // zwischengespeichert, auch von einem anderen Gerät
-  else ui.draft={ date:s.plannedDate||todayISO(), location:s.location||'', form:(s.planner&&s.planner.checkin&&s.planner.checkin.readiness)||null, durationMin:null, pain:'', notes:'', startedAt:new Date().toISOString(),
+  else ui.draft={ date:s.plannedDate||todayISO(), location:s.location||'', form:(s.planner&&s.planner.checkin&&s.planner.checkin.readiness)||null, durationMin:null, pain:'', notes:'', startedAt:(s.plannedDate && s.plannedDate<todayISO()) ? null : new Date().toISOString(),
     exercises:s.plan.map(pe=>({planExId:pe.id, name:pe.name, variant:pe.variant, metric:pe.metric||'kraft',
       sets:warmupSets(pe).map(([w,r])=>Object.assign(emptySet(),{wu:true, pk:w, pr:r})).concat(Array.from({length:pe.sets||1},emptySet)), note:'', fast:null})) };
   render(); window.scrollTo(0,0);
@@ -2511,6 +2511,16 @@ ACT.dayEdit = el=>{ const d=el.dataset.d; const b=plBlockAt(d); if(!b) return;
     (cur.changed?'<p><button class="link" data-act="dayEditSet" data-d="'+d+'" data-v="reset">Wie im Plan</button></p>':'')+
     '<p class="small muted">Verpasste Einheiten werden nicht nachgeholt. Willst du eine Einheit verlegen, setz den alten Tag auf „Kein Training“ und wähl sie am neuen Tag aus. Einheiten mit ✓ sind diese Woche schon erledigt.</p>',
     '<button data-act="closeDlg">Schließen</button>'); };
+/* Vergangener Tag im Wochenstreifen: geplante Einheit oder freie Einheit nachtragen (Dauer von Hand, kein laufender Timer) */
+ACT.dayPast = el=>{ const d=el.dataset.d; const b=plBlockAt(d); const t=b?plScheduledAt(b,d).tpl:null; const tp=t&&plTemplate(b,t);
+  openDlg(WD_LONG[weekdayOf(d)]+', '+fmtDate(d),
+    '<p class="small muted">Vergangener Tag – hier trägst du eine Einheit nach, die du gemacht, aber nicht erfasst hast.</p>'+
+    (t?'<button class="primary block" data-act="dayPastPlan" data-d="'+d+'">'+esc(t+(tp?' – '+tp.name:''))+' nachtragen</button>':'')+
+    '<button class="block" style="margin-top:8px" data-act="dayPastFree" data-d="'+d+'">Freie Einheit nachtragen</button>',
+    '<button data-act="closeDlg">Schließen</button>'); };
+ACT.dayPastPlan = el=>{ const d=el.dataset.d; closeDlg(); ui.view='training'; ui.sessionId=null; ui.draft=null; ui.pl=Object.assign(plDefaults(),{ date:d }); render(); window.scrollTo(0,0); };
+ACT.dayPastFree = el=>{ const d=el.dataset.d; closeDlg(); ACT.logFree(); const s=sessionById(ui.sessionId); if(!s||!ui.draft) return;
+  s.plannedDate=d; s.week=mondayOf(d); ui.draft.date=d; ui.draft.startedAt=null; save(); render(); };
 ACT.dayEditSet = el=>{ const d=el.dataset.d, v=el.dataset.v; const key='sched|'+d;
   if(v==='reset') delete S.suggestionDecisions[key];
   else S.suggestionDecisions[key]={ at:new Date().toISOString(), title:'Trainingstag '+fmtDate(d)+' geändert', status:'geändert', tpl: v==='none'?null:v };
@@ -4006,10 +4016,11 @@ function ovWeekStrip(today, mon){
     else if(b){ const sc=plScheduledAt(b,date); const up=date>=today?plWeekPlan(b,plWeek(b,date)).upcoming.find(u=>u.date===date):null;
       const t=date<today?sc.tpl:up?up.tpl:null; if(t){ txt=t+(date<today?' ✗':''); any=true; }
       if(date>=today) act=' data-act="dayEdit" data-d="'+date+'"'; }
+    if(!act && date<today) act=' data-act="dayPast" data-d="'+date+'"';   // vergangene Tage: Einheit nachtragen
     if(isFieldDay(date)){ const fl=fieldLog(date); txt=(txt?txt+'+':'')+(fl&&fl.status==='ausgefallen'?'F✗':'F'); any=true; }
     return '<div class="day'+(date===today?' today':'')+'"'+act+(act&&!s?'':'')+'><span class="wd">'+d+'</span><span class="dn">'+parseISO(date).getDate()+'</span>'+(done?'<span class="tp done claw-tp">'+CLAW+'<span class="sr-only">'+esc(txt)+' erledigt</span>'+(isFieldDay(date)?esc(txt.slice(txt.indexOf('+')))+'':'')+'</span>':'<span class="tp">'+esc(txt||'')+'</span>')+'</div>'; });
   if(!any) return '';
-  return '<div class="weekstrip">'+cells.join('')+'</div><p class="small muted">Tag antippen zum Ändern</p>';
+  return '<div class="weekstrip">'+cells.join('')+'</div><p class="small muted">Tag antippen zum Ändern oder Nachtragen</p>';
 }
 ACT.hideInstall = ()=>{ S.settings.hideInstallHint=true; save(); render(); };
 
