@@ -52,6 +52,9 @@ Verlauf und Profil bestehen fast nur aus zugeklappten Zeilen; Körpergewicht-Kur
 - ✅ Seitenbalken der Hinweisbox („Nicht angemeldet“) durch vollen Rahmen ersetzt (impeccable-Verbot).
 
 - ✅ [P2] Doppelte Meldung: ohne Anmeldung nur noch die Tageskarte mit Erklärung und Anmelde-Button.
+- ✅ [P2] Zusammengelegte Einheit: Hauptname groß, aufgenommene Einheit als eigene Zeile darunter („A – Unterkörper“ / „+ B Oberkörper“) statt eines langen Titels.
+- ✅ [P2] Phasennamen im Plan: keine Link-Unterstreichung mehr, Pfeil (› / ▾) zeigt Auf-/Zuklappen, Tippfläche 44 px.
+- ✅ [P3] Kopfzeile: „Athlete Operating System“ nur noch am Laptop (einzeilig), am iPhone nur „AOS“.
 - Entschieden (Nutzer): Navigation unten bleibt ohne Text; grauer Punkt oben rechts = Speicherstatus (antippbar, mit Screenreader-Label) – kein Handlungsbedarf.
 
 ## Detector (impeccable detect, nach den Änderungen)

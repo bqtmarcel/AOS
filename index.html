@@ -57,7 +57,8 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg-deep);border-bot
 .brand .b-word{font-weight:600;font-size:var(--fs-lg);letter-spacing:.08em;color:var(--text)}
 .brand .b-cur{display:inline-block;width:1.05rem;height:1.05rem;margin-left:4px;background:url('img/t.png?v=1') center/contain no-repeat;animation:bcur 1.2s steps(1) infinite}
 .brand small{margin-left:12px;padding-left:12px;border-left:1px solid var(--line2);font-size:var(--fs-xs);color:var(--muted);font-weight:400;line-height:1.3;text-align:left}
-.brand small span{display:block;white-space:nowrap}
+.brand small span{white-space:nowrap}.brand small span+span::before{content:' '}
+@media (max-width:760px){.brand small{display:none}}
 @keyframes bcur{50%{opacity:.25}}
 @media (min-width:761px){.brand{cursor:pointer;border-radius:var(--r-chip)}.brand:hover .b-word{color:var(--text2)}.brand:focus-visible{outline:2px solid var(--text2);outline-offset:4px}}
 #topinfo{margin-left:auto}
@@ -358,6 +359,8 @@ dialog::backdrop{background:var(--scrim)}
 .cal-k{font-size:var(--fs-xs);padding:2px 8px;border-radius:var(--r-sm);border:1px solid var(--line2);color:var(--text2)}
 .cal-k.game{color:var(--text);border-color:var(--text2)}
 .ph-list{padding-top:6px;padding-bottom:6px}
+.ph-name{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--text)}.ph-name:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-xs)}.ph-chev{color:var(--muted);font-size:var(--fs-md)}
+.tpl-plus{display:block;font-size:var(--fs-md);font-weight:500;letter-spacing:0;color:var(--muted);margin-top:4px}
 .ph-row{padding:12px 4px;border-bottom:1px solid var(--line)}.ph-row:last-child{border-bottom:0}
 .ph-row.sel{background:var(--surface2);margin:0 -8px;padding-left:12px;padding-right:12px;border-radius:var(--r-ctl)}
 .ph-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
@@ -2585,6 +2588,8 @@ function plSeq(sl){ const p=(REF.exMap[(sl.candidates||[])[0]]||{}).pattern||'';
 /* Name einer Einheit: Kommen in einer Woche mit weniger Einheiten Übungen aus anderen Einheiten dazu (plWeekPlan),
    steht deren Schwerpunkt mit im Namen, z. B. „D1 – Lower Force + Acceleration / D3 Lower Power + Unilateral“.
    from: Einheiten, aus denen tatsächlich Übungen in der Einheit stehen (sonst aus der Wochenverteilung). */
+/* Name mit zusammengelegten Einheiten: Hauptname groß, aufgenommene Einheiten als eigene Zeile darunter */
+function tplNameHtml(n){ const p=String(n||'').split(' / '); return esc(p[0])+(p.length>1?'<span class="tpl-plus">+ '+p.slice(1).map(esc).join(' · ')+'</span>':''); }
 function plTplName(b, tid, week, from){ const t=plTemplate(b,tid); if(!t) return tid||'';
   let src=from;
   if(!src){ const wp=week?plWeekPlan(b,week):null; src=wp&&wp.redistributed ? (wp.assign[tid]||[]).map(x=>x.from).filter(Boolean) : []; }
@@ -3936,7 +3941,7 @@ function viewPlan(){
     const cur=today>=ph.start && today<=ph.end; const w=Math.round((daysBetween(ph.start,ph.end)+1)/7);
     const pb=P.blocks.find(b=>b.phase===ph.id); const cap=pb?plCap(pb):(ph.rpe_cap||[]).slice(-1)[0];
     const sel=!!ui.planBlock && ui.planBlock===(pb&&pb.id);
-    const nm=pb?'<button class="link" data-act="plShowBlock" data-id="'+esc(pb.id)+'"><strong>'+esc(ph.name)+'</strong></button>':'<strong>'+esc(ph.name)+'</strong>';
+    const nm=pb?'<button class="ph-name" data-act="plShowBlock" data-id="'+esc(pb.id)+'" aria-expanded="'+sel+'"><strong>'+esc(ph.name)+'</strong><span class="ph-chev" aria-hidden="true">'+(sel?'▾':'›')+'</span></button>':'<strong>'+esc(ph.name)+'</strong>';
     const tags=(cur?badge('aktuell','ok')+' ':'')+(pb?(pb.auto?'':badge('fester Plan','ok')):badge('offen','warn'));   // alle Phasen plant AOS – „automatisch“ nicht extra kennzeichnen
     return '<div class="ph-row'+(sel?' sel':'')+'"><div class="ph-top">'+nm+'<span class="ph-tags">'+tags+'</span></div>'+
       '<div class="small muted ph-meta"><span>'+fmtDate(ph.start).slice(0,6)+' – '+fmtDate(ph.end).slice(0,6)+'</span><span>'+w+' Wochen</span>'+(cap!=null?'<span>RPE ≤ '+fmtNum(cap)+'</span>':'')+'</div></div>'; }).join('')+'</div><p class="small muted">Tipp auf eine Phase zum Öffnen oder Schließen.</p>';
@@ -4037,7 +4042,7 @@ function ovToday(today){
   else { const n=plNextTraining(addDays(today,1)); sub=n?'Nächste Einheit: '+n.tpl+' · '+WD[weekdayOf(n.date)]+' '+fmtDate(n.date).slice(0,6):'Erholung'; }
   let h='<div class="section hero today-card"><div class="eyebrow">'+(state==='open'?'<span class="dot"></span>':'')+esc(dayLbl+(typ&&T.training?' · '+typ:''))+'</div>';
   h+=ovPhaseLine(today);
-  h+='<div class="hero-title">'+esc(title)+'</div><div class="hero-sub">'+esc(sub)+'</div>';
+  h+='<div class="hero-title">'+tplNameHtml(title)+'</div><div class="hero-sub">'+esc(sub)+'</div>';
   if(isFieldDay(today)){ const fc=fieldCfg(), fl=fieldLog(today);
     h+='<div class="tc-row tc-weight"><span class="tc-k">'+esc(fc.time||'Feld')+'</span><span>'+esc(fc.name||'Football-Training')+'<br><span class="small muted">'+(fl?esc(fieldSummary(fl)):'ca. '+(fc.duration_min||90)+' min')+'</span></span><button class="small'+(fl?' link':'')+'" data-act="fieldLog" data-d="'+today+'">'+(fl?'ändern':'Erfassen')+'</button></div>'; }
   const hints=[];
@@ -4435,7 +4440,7 @@ function plSection(){
       (n?'<div class="small muted">Nächste Einheit: <strong>'+esc(n.tpl)+'</strong> · '+WD[weekdayOf(n.date)]+' '+fmtDate(n.date).slice(0,6)+'</div><div class="row" style="margin-top:12px"><button data-act="plDate" data-d="'+n.date+'">Vorschau ansehen</button></div>':'')+'</div>'; }
   let h='<div class="section">';
   h+='<div class="eyebrow">'+(p.date===today?'Heute':WD[weekdayOf(p.date)]+' '+fmtDate(p.date).slice(0,6))+(b?' · '+esc((due.phase?due.phase.id+' · ':'')+'Woche '+due.week):'')+back+'</div>';
-  if(t) h+='<div style="font-size:var(--fs-2xl);font-weight:600;letter-spacing:-.03em;line-height:1.2;margin:8px 0 6px">'+esc(plTplName(b, t.id, due.week))+'</div>';
+  if(t) h+='<div style="font-size:var(--fs-2xl);font-weight:600;letter-spacing:-.03em;line-height:1.2;margin:8px 0 6px">'+tplNameHtml(plTplName(b, t.id, due.week))+'</div>';
   if(due.offday || (pin.tpl && due.tpl && pin.tpl!==due.tpl) || (due.why && !/^laut Wochenplan/.test(due.why))) h+='<p class="small muted">'+esc(due.why)+'</p>';
   due.warnings.filter(w=>!/entfällt/.test(w)).forEach(w=>{ h+='<div class="note warn small">'+esc(w)+'</div>'; });
   if(due.doneToday){ h+='<div class="note small">✓ '+esc(due.doneToday.name)+' ist erledigt. <button class="link" data-act="startLog" data-id="'+due.doneToday.id+'">Protokoll ansehen</button></div>'; }
