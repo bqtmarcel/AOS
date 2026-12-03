@@ -1494,9 +1494,9 @@ function viewTests(){
   const bws=S.bodyweight.slice().sort((a,b)=>(a.date||'')<(b.date||'')?-1:1);
   const goalW=S.profile.targetWeightKg;
   const fls=(S.fieldLogs||[]).filter(l=>l.kind!=='game').slice().sort((a,b)=>a.date<b.date?1:-1);
-  if(fls.length) h+=pdet('v-field','Feldtraining',fls.length===1?'1 Einheit':fls.length+' Einheiten','<div class="table-wrap"><table><thead><tr><th>Datum</th><th>Anstrengung</th><th>Kontakt</th><th>Belastung</th></tr></thead><tbody>'+
-    fls.slice(0,12).map(l=>'<tr><td><button class="link" data-act="fieldLog" data-d="'+l.date+'">'+fmtDateShort(l.date)+'</button></td><td>'+(l.status==='ausgefallen'?'fand nicht statt':l.rpe+'/10')+'</td><td>'+esc(l.contact||'—')+'</td><td>'+(l.rpe&&l.durationMin?(l.rpe*l.durationMin)+' AU':'—')+'</td></tr>').join('')+
-    '</tbody></table></div><p class="small muted">Belastung = Anstrengung × Minuten (Session-RPE). Hilft, harte Wochen zu erkennen.</p>');
+  if(fls.length) h+=pdet('v-field','Feldtraining',fls.length===1?'1 Einheit':fls.length+' Einheiten','<div class="table-wrap"><table><thead><tr><th>Datum</th><th>Intensität</th><th>Belastung</th></tr></thead><tbody>'+
+    fls.slice(0,12).map(l=>'<tr><td><button class="link" data-act="fieldLog" data-d="'+l.date+'">'+fmtDateShort(l.date)+'</button></td><td>'+(l.status==='ausgefallen'?'fand nicht statt':fieldInt(l)+'/5')+'</td><td>'+(l.rpe&&l.durationMin?(l.rpe*l.durationMin)+' AU':'—')+'</td></tr>').join('')+
+    '</tbody></table></div><p class="small muted">Belastung = Intensität (als Anstrengung 2–10) × Trainingsdauer. Hilft, harte Wochen zu erkennen.</p>');
   h+=loadSection()+readySection();
   const pts=bws.filter(x=>x.date&&x.kg!=null).map(x=>({x:x.date,y:x.kg}));
   const lastBw=bws.filter(x=>x.kg!=null).slice(-1)[0];
@@ -4080,28 +4080,29 @@ function fieldLog(date){ return (S.fieldLogs||[]).find(l=>l.date===date && l.kin
 function isFieldDay(date){ const c=fieldCfg(); if(!c || !date || date<c.start || (c.end && date>c.end)) return false; return (c.days||[]).includes(WDKEY[weekdayOf(date)]); }
 function fieldActive(date){ if(!isFieldDay(date)) return false; const l=fieldLog(date); return !(l && l.status==='ausgefallen'); }
 const FIELD_CONTACT = [['keiner','kein Kontakt'],['leicht','leicht'],['mittel','mittel'],['hoch','hoch']];
-function fieldHard(l){ return !!(l && l.status==='absolviert' && ((l.rpe||0)>=8 || l.contact==='hoch')); }
+/* Feldtraining: nur die Intensität 1–5 (Inhalte gibt das Team phasengerecht vor, 03.12.2026).
+   Für die Gesamtbelastung zählt sie als Anstrengung 2–10 (Session-RPE = Intensität × 2) über die geplante Dauer. */
+const FIELD_INT=[[1,'sehr locker'],[2,'locker'],[3,'mittel'],[4,'hart'],[5,'sehr hart']];
+function fieldInt(l){ return l ? (l.intensity || (l.rpe ? Math.max(1, Math.min(5, Math.round(l.rpe/2))) : null)) : null; }
+function fieldHard(l){ return !!(l && l.status==='absolviert' && ((fieldInt(l)||0)>=4 || l.contact==='hoch')); }
 function fieldSummary(l){ if(!l) return ''; if(l.status==='ausgefallen') return 'fand nicht statt';
-  return '✓ Anstrengung '+l.rpe+'/10 · Kontakt '+((FIELD_CONTACT.find(x=>x[0]===l.contact)||[,l.contact])[1])+(l.durationMin?' · '+l.durationMin+' min':''); }
+  const i=fieldInt(l); return '✓ Intensität '+i+'/5 · '+((FIELD_INT.find(x=>x[0]===i)||[,''])[1]); }
 function fieldDlgBody(){ const d=ui.fieldDraft; const c=fieldCfg()||{};
-  return '<p class="small muted">'+esc((c.name||'Football-Training')+' · Inhalte vom Team vorgegeben. Kurz nach dem Training eintragen.')+'</p>'+
-    '<label>Wie anstrengend war es? (1 = sehr leicht, 10 = maximal)</label><div class="chips10">'+[1,2,3,4,5,6,7,8,9,10].map(n=>'<button class="chip" data-act="fieldSet" data-k="rpe" data-v="'+n+'" aria-pressed="'+(d.rpe===n)+'">'+n+'</button>').join('')+'</div>'+
-    '<label>Kontaktintensität</label><div>'+FIELD_CONTACT.map(([k,l])=>'<button class="chip" data-act="fieldSet" data-k="contact" data-v="'+k+'" aria-pressed="'+(d.contact===k)+'">'+esc(l)+'</button>').join('')+'</div>'+
-    '<div class="fields">'+inp('fl-min','Dauer (min)',d.durationMin==null?'':d.durationMin,'inputmode="numeric"')+inp('fl-note','Notiz (optional)',d.note||'','placeholder="z. B. viel Pass-Pro, Scrimmage"')+'</div>'; }
+  return '<p class="small muted">'+esc((c.name||'Football-Training')+' · Inhalte gibt das Team passend zur Phase vor. Nur die Intensität eintragen.')+'</p>'+
+    '<label>Wie intensiv war das Training?</label><div>'+FIELD_INT.map(([n,t])=>'<button class="chip" data-act="fieldSet" data-v="'+n+'" aria-pressed="'+(d.intensity===n)+'">'+n+' · '+esc(t)+'</button>').join('')+'</div>'; }
 function fieldDlgOpen(){ const d=ui.fieldDraft; const c=fieldCfg()||{};
   openDlg((c.name||'Football-Training')+' · '+WD[weekdayOf(d.date)]+' '+fmtDate(d.date).slice(0,6), fieldDlgBody(),
     '<button data-act="fieldCancel">Fand nicht statt</button>'+(fieldLog(d.date)?'<button data-act="fieldDel">Eintrag löschen</button>':'')+'<button class="primary" data-act="fieldSave">Speichern</button>'); }
-ACT.fieldLog = el=>{ const date=el.dataset.d||todayISO(); const l=fieldLog(date); const c=fieldCfg()||{};
-  ui.fieldDraft={ date, rpe:l&&l.rpe||null, contact:l&&l.contact||null, durationMin:l&&l.durationMin||c.duration_min||90, note:l&&l.note||'' }; fieldDlgOpen(); };
-ACT.fieldSet = el=>{ const d=ui.fieldDraft; d.durationMin=num(val('fl-min'))||d.durationMin; d.note=val('fl-note');
-  if(el.dataset.k==='rpe') d.rpe=Number(el.dataset.v); else d.contact=el.dataset.v; fieldDlgOpen(); };
+ACT.fieldLog = el=>{ const date=el.dataset.d||todayISO(); const l=fieldLog(date);
+  ui.fieldDraft={ date, intensity:l&&l.status==='absolviert'?fieldInt(l):null }; fieldDlgOpen(); };
+ACT.fieldSet = el=>{ ui.fieldDraft.intensity=Number(el.dataset.v); fieldDlgOpen(); };
 function fieldPut(rec){ S.fieldLogs=S.fieldLogs||[]; const i=S.fieldLogs.findIndex(l=>l.date===rec.date && l.kind!=='game');
   if(i>=0){ rec.id=S.fieldLogs[i].id; rec.createdAt=S.fieldLogs[i].createdAt; S.fieldLogs[i]=rec; } else S.fieldLogs.push(rec); save(); closeDlg(); render(); }
-ACT.fieldSave = ()=>{ const d=ui.fieldDraft; const m=num(val('fl-min'));
-  if(!d.rpe){ toast('Bitte die Anstrengung (1–10) antippen.'); return; } if(!d.contact){ toast('Bitte die Kontaktintensität antippen.'); return; }
-  fieldPut({ id:uid('fld'), date:d.date, status:'absolviert', rpe:d.rpe, contact:d.contact, durationMin:m&&m>0?Math.round(m):null, note:val('fl-note')||'', createdAt:new Date().toISOString() });
+ACT.fieldSave = ()=>{ const d=ui.fieldDraft; const c=fieldCfg()||{};
+  if(!d.intensity){ toast('Bitte die Intensität (1–5) antippen.'); return; }
+  fieldPut({ id:uid('fld'), date:d.date, status:'absolviert', intensity:d.intensity, rpe:d.intensity*2, durationMin:c.duration_min||90, createdAt:new Date().toISOString() });
   toast('Feldtraining gespeichert.'); };
-ACT.fieldCancel = ()=>{ const d=ui.fieldDraft; fieldPut({ id:uid('fld'), date:d.date, status:'ausgefallen', rpe:null, contact:null, durationMin:null, note:val('fl-note')||'', createdAt:new Date().toISOString() }); toast('Als „fand nicht statt“ gespeichert.'); };
+ACT.fieldCancel = ()=>{ const d=ui.fieldDraft; fieldPut({ id:uid('fld'), date:d.date, status:'ausgefallen', intensity:null, rpe:null, durationMin:null, createdAt:new Date().toISOString() }); toast('Als „fand nicht statt“ gespeichert.'); };
 ACT.fieldDel = ()=>{ const d=ui.fieldDraft; S.fieldLogs=(S.fieldLogs||[]).filter(l=>l.date!==d.date || l.kind==='game'); save(); closeDlg(); render(); toast('Eintrag gelöscht.'); };
 function fieldCard(date){ if(!isFieldDay(date)) return ''; const c=fieldCfg(); const l=fieldLog(date); const today=todayISO();
   return '<div class="section field-card"><div class="eyebrow">'+(c.time?esc(c.time)+' · ':'')+'Feldtraining</div><div class="row between" style="align-items:center;margin-top:6px"><div><strong>'+esc(c.name||'Football-Training')+'</strong><div class="small muted">'+(l?esc(fieldSummary(l)):'ca. '+(c.duration_min||90)+' min · Inhalte vom Team')+'</div></div>'+

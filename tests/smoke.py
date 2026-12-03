@@ -176,6 +176,13 @@ FLOW = """(async()=>{
   if(document.getElementById('rest-bar')) return 'Pausentimer bleibt nach dem Speichern';
   const done=sessionById(sid); if(done.draft || !done.log || done.log.durationMin==null) return 'Dauer oder Zwischenstand nach dem Beenden falsch';
   if(localStorage.getItem('aos-live-v1')) return 'Laufende Einheit bleibt nach dem Beenden gespeichert';
+  // Feldtraining: nur Intensität 1–5, zählt als Anstrengung × 2 über die geplante Dauer
+  { const kf=clone(S.fieldLogs||[]); const fd=addDays(todayISO(),-1);
+    ACT.fieldLog({dataset:{d:fd}}); if(document.querySelector('#dlg input')) return 'Feldtraining fragt mehr als die Intensität ab';
+    ACT.fieldSet({dataset:{v:'4'}}); ACT.fieldSave(); const fl=fieldLog(fd);
+    S.fieldLogs=kf; save(); document.querySelectorAll('.fin').forEach(x=>x.remove());
+    if(!fl || fl.intensity!==4 || fl.rpe!==8 || !(fl.durationMin>0)) return 'Feldtraining: Intensität falsch gespeichert ('+JSON.stringify(fl)+')';
+    if(!fieldHard(fl)) return 'Feldtraining: Intensität 4 gilt nicht als hart'; }
   return 'ok';
 })()"""
 
