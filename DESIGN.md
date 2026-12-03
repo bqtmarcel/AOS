@@ -16,16 +16,75 @@ colors:
   text-secondary: "#b4b7bc"
   text-muted: "#8f9298"
   text-faint: "#7d8086"
+  steel-mid: "#5d6066"
+  signal-silver: "#d4d6da"
+  chrome-fade: "#a9adb3"
+  chrome-1: "#ffffff"
+  chrome-2: "#eef0f2"
+  chrome-3: "#e9ebee"
+  chrome-4: "#dfe2e6"
+  chrome-5: "#d3d6da"
+  chrome-6: "#c6c9ce"
+  chrome-7: "#c3c7cd"
+  chrome-8: "#f4f5f7"
+  chrome-press-1: "#d9dce0"
+  chrome-press-2: "#c2c6cc"
+  chrome-press-3: "#d2d5da"
+  tiger-red-light: "#ff5a4c"
+  tiger-red-mid: "#e30a02"
+  tiger-red-press: "#d40000"
+  tiger-red-press-deep: "#b00000"
+  shadow-ink: "rgba(0,0,0,.45)"
 typography:
+  micro:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
+    fontSize: ".75rem"
+    fontWeight: 500
+  caption:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
+    fontSize: ".8rem"
+    fontWeight: 400
+  small:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
+    fontSize: ".85rem"
+    fontWeight: 400
+  control:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
+    fontSize: ".9rem"
+    fontWeight: 500
+  body-lg:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+  title-sm:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
+    fontSize: "1.15rem"
+    fontWeight: 600
+  title:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
+    fontSize: "1.3rem"
+    fontWeight: 600
+  title-lg:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
+    fontSize: "1.45rem"
+    fontWeight: 700
   display:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Display, Inter, Helvetica Neue, Arial, sans-serif"
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
     fontSize: "1.6rem"
     fontWeight: 750
     lineHeight: 1.15
     letterSpacing: "-0.02em"
+  number:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 700
+  number-lg:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
+    fontSize: "2.4rem"
+    fontWeight: 700
   label:
     fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
-    fontSize: "0.74rem"
+    fontSize: ".75rem"
     fontWeight: 650
     letterSpacing: "0.12em"
   body:
@@ -33,14 +92,16 @@ typography:
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.5
-  control:
+  input:
     fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, Helvetica Neue, Arial, sans-serif"
-    fontSize: "0.9rem"
-    fontWeight: 500
+    fontSize: "16px"
+    fontWeight: 400
   data:
     fontFamily: "SF Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
-    fontSize: "11px"
+    fontSize: "12px"
 rounded:
+  xs: "4px"
+  sm: "6px"
   chip: "8px"
   control: "10px"
   card: "14px"
@@ -113,7 +174,10 @@ Eine anthrazitfarbene Stahl-Palette mit Chrom als Licht und einem einzigen roten
 - **Spielfeld-Schwarz** (#0d0e10): Seitenhintergrund, oben mit sanftem Lichtkegel.
 - **Kabinen-Graphit** (#141517), **Bank-Stahl** (#1c1e21 → #212428), **Stahl erhöht** (#26292d), **Stahl-Licht** (#2f3237): Flächenstufen von hinten nach vorne.
 - **Text** (#ececee), **Text sekundär** (#b4b7bc), **Text gedämpft** (#8f9298), **Text schwach** (#7d8086).
-- **Haarlinien** (Weiß 8 % / 14 %): Trenner und Ränder.
+- **Haarlinien** (Weiß 8 % / 14 % / 22 % für Hover): Trenner und Ränder.
+- **Stahl mittel** (#5d6066) und **Signal-Silber** (#d4d6da): die zwei Datenreihen in Diagrammen (Feld / Gym).
+- **Chrom-Stufen** (#ffffff bis #c3c7cd, gedrückt #d9dce0 bis #c2c6cc) und **Chrom-Auslauf** (#a9adb3): Verläufe für Chrom-Elemente und Chrom-Text.
+- **Tiger-Rot-Lack**: Verlauf #ff5a4c → #f60100 → #c40000 → #e30a02, gedrückt #d40000 → #b00000.
 
 ### Named Rules
 **The Single Signal Rule.** Rot ist nur Signal: das T, der aktive Tab, eine Hauptaktion pro Ansicht, der heutige Tag. Keine roten Warnungen, keine roten Erfolge, keine roten Flächen zur Deko. Warnungen und Erfolge sprechen über Text, Gewicht und Chrom.
@@ -133,11 +197,13 @@ Eine anthrazitfarbene Stahl-Palette mit Chrom als Licht und einem einzigen roten
 - **Title** (600–700, ~1.25–1.6rem): Titel der Tageskarte („Ruhetag“, Einheitsname), große Countdown-Zahl.
 - **Body** (400, 15px, 1.5): Fließtext, Hinweise.
 - **Control** (500, 0.9rem): Buttons und Chips.
-- **Label** (650, 0.74rem, 0.12em, Großbuchstaben): Abschnittsüberschriften („DIESE WOCHE“).
-- **Data** (SF Mono, 11px): Diagrammachsen.
+- **Label** (650, 0.75rem, 0.12em, Großbuchstaben): Abschnittsüberschriften („DIESE WOCHE“).
+- **Data** (SF Mono, 12px): Diagrammachsen.
+
+**Stufen im Code** (`--fs-*` in `:root`): xs .75 · sm .8 · s .85 · ctl .9 · md 1 · lg 1.15 · xl 1.3 · 2xl 1.45 · display 1.6 · 3xl 2 · 4xl 2.4 rem; dazu Fließtext 15 px und Eingabefelder 16 px (verhindert Zoom am iPhone). Neue Schriftgrößen nur über diese Tokens.
 
 ### Named Rules
-**The Arm's Length Rule.** Lesbarer Text nie unter 12 px; Werte, die zwischen Sätzen gelesen werden, mindestens 15 px. (Offen: Wochenstreifen, Datumsachsen und „Tage“ liegen noch darunter.)
+**The Arm's Length Rule.** Lesbarer Text nie unter 12 px (`--fs-xs`); Werte, die zwischen Sätzen gelesen werden, mindestens 15 px.
 
 ## Layout
 
@@ -155,7 +221,7 @@ Hybrid aus Flächenstufen und weichen Schatten. Jede erhabene Fläche trägt obe
 
 ## Shapes
 
-Weich gerundete Rechtecke in drei Stufen: Chips 8 px, Bedienelemente 10 px, Karten 14 px, Panels und Dialoge 16 px. Keine Kreise außer Statuspunkt und Diagrammpunkten. Ränder sind Haarlinien, nie dicker als 1 px.
+Weich gerundete Rechtecke: Markierungen und Balken 4 px (`--r-xs`), Badges 6 px (`--r-sm`), Chips 8 px (`--r-chip`), Bedienelemente 10 px (`--r-ctl`), Karten 14 px (`--r-card`), Panels und Dialoge 16 px (`--r-panel`). Keine Kreise außer Statuspunkt und Diagrammpunkten. Ränder sind Haarlinien, nie dicker als 1 px.
 
 ## Components
 

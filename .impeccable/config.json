@@ -27,6 +27,15 @@
         ],
         "createdAt": "2026-12-03T19:55:27.029Z",
         "reason": "User confirmed: rotes Glühen nur unter Signal-Elementen ist gewollt (DESIGN.md)"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-03T19:59:07.138Z",
+        "reason": "Agent: Schraffur markiert nicht verfügbare Tage (.day.unavail), bedeutungstragend statt Deko"
       }
     ]
   }
