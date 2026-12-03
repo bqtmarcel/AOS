@@ -4020,7 +4020,7 @@ function ovWeekStrip(today, mon){
     if(isFieldDay(date)){ const fl=fieldLog(date); txt=(txt?txt+'+':'')+(fl&&fl.status==='ausgefallen'?'F✗':'F'); any=true; }
     return '<div class="day'+(date===today?' today':'')+'"'+act+(act&&!s?'':'')+'><span class="wd">'+d+'</span><span class="dn">'+parseISO(date).getDate()+'</span>'+(done?'<span class="tp done claw-tp">'+CLAW+'<span class="sr-only">'+esc(txt)+' erledigt</span>'+(isFieldDay(date)?esc(txt.slice(txt.indexOf('+')))+'':'')+'</span>':'<span class="tp">'+esc(txt||'')+'</span>')+'</div>'; });
   if(!any) return '';
-  return '<div class="weekstrip">'+cells.join('')+'</div><p class="small muted">Tag antippen zum Ändern oder Nachtragen</p>';
+  return '<div class="weekstrip">'+cells.join('')+'</div>';
 }
 ACT.hideInstall = ()=>{ S.settings.hideInstallHint=true; save(); render(); };
 
