@@ -55,6 +55,8 @@ Verlauf und Profil bestehen fast nur aus zugeklappten Zeilen; Körpergewicht-Kur
 - ✅ [P2] Zusammengelegte Einheit: Hauptname groß, aufgenommene Einheit als eigene Zeile darunter („A – Unterkörper“ / „+ B Oberkörper“) statt eines langen Titels.
 - ✅ [P2] Phasennamen im Plan: keine Link-Unterstreichung mehr, Pfeil (› / ▾) zeigt Auf-/Zuklappen, Tippfläche 44 px.
 - ✅ [P3] Kopfzeile: „Athlete Operating System“ nur noch am Laptop (einzeilig), am iPhone nur „AOS“.
+- ✅ Übungsbilder offline: eigener Bildspeicher im Service Worker (`aosimg-v1`), überdauert App-Updates.
+- ✅ Effekte geprüft: 3 Glas-Flächen (Kopfzeile Laptop, Navigation, Pausenleiste) mit Blur, 47 Schatten. Scrollen mit 4-fach gedrosselter CPU: 16,7 ms je Bild, kein Ruckeln, kein Unterschied ohne Blur → bleibt. Neu: bei „Transparenz reduzieren“ (Systemeinstellung) volle Flächen statt Blur.
 - Entschieden (Nutzer): Navigation unten bleibt ohne Text; grauer Punkt oben rechts = Speicherstatus (antippbar, mit Screenreader-Label) – kein Handlungsbedarf.
 
 ## Detector (impeccable detect, nach den Änderungen)
