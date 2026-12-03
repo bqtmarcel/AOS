@@ -501,6 +501,15 @@ dialog{background:var(--gloss),linear-gradient(180deg,#23262a,#1a1c1f);box-shado
   .ex-stats .st{padding:7px 8px 8px}
   .ex-stats .st b{font-size:1rem}
 }
+
+/* Rot als zweiter Akzent (Dez. 2026, auf Wunsch), sparsam: Hauptaktion, aktive Navigation, Hauptübungen. Farbton wie das T. */
+:root{--red:#f60100;--red-gloss:linear-gradient(180deg,#ff5a4c 0%,#f60100 46%,#c40000 54%,#e30a02 100%);--red-press:linear-gradient(180deg,#d40000,#b00000)}
+button.primary{background:var(--red-gloss);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.3),0 8px 22px -8px rgba(246,1,0,.55),0 2px 4px rgba(0,0,0,.5)}
+button.primary::after{background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.45),rgba(255,255,255,0))}
+button.primary:active{background:var(--red-press)}
+nav.tabs button[aria-current="page"]{background:var(--red-gloss);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px -6px rgba(246,1,0,.6)}
+.ex-main::before{background:var(--red-gloss)}
+.ex-main .ex-no{background:var(--red-gloss);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
 @media (prefers-reduced-motion:reduce){button.primary::after{animation:none;display:none}}
 @media (prefers-reduced-motion:reduce){.brand .b-cur,#rest-bar.alarm{animation:none} *{transition:none!important}}
 @media print{
