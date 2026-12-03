@@ -1,6 +1,6 @@
 -- AOS · automatischer Test der Zugriffsregeln (Roadmap M1.2). Läuft in einer Transaktion und wird zurückgerollt.
 begin;
-select plan(28);
+select plan(29);
 
 -- Hilfsfunktion: Anzahl der Zeilen, die eine Änderung tatsächlich betroffen hat (Zugriffsregeln filtern still)
 create function pg_temp.zeilen(q text) returns int language plpgsql as $f$
@@ -81,6 +81,7 @@ select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.p
 select ok(not has_function_privilege('anon', 'public.on_auth_user_created()', 'execute'), 'Trigger-Funktion für neue Konten nicht ohne Anmeldung aufrufbar');
 select ok(not has_function_privilege('authenticated', 'public.profiles_guard()', 'execute'), 'Rollen-Schutz-Trigger nicht direkt aufrufbar');
 select ok(not has_function_privilege('anon', 'private.is_active()', 'execute'), 'Aktiv-Prüfung nicht ohne Anmeldung aufrufbar');
+select ok(not has_table_privilege('authenticated', 'public.push_state', 'select'), 'Versandstatus der Erinnerungen nur für den Server');
 
 select * from finish();
 rollback;
