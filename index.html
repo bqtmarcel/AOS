@@ -3985,7 +3985,7 @@ function viewOverview(){
   const today=todayISO();
   let h='<h1>Übersicht</h1>';
   h+='<div id="syncwarn">'+syncWarn()+'</div>';
-  if(!sbReady()) h+='<div class="note warn"><strong>Nicht angemeldet.</strong> Melde dich an, dann sind Plan und Daten auf allen Geräten da. <button class="link" data-act="sbOpen">Anmelden</button></div>';
+  if(!sbReady() && typeof REF!=='undefined' && REF.plan) h+='<div class="note warn"><strong>Nicht angemeldet.</strong> Melde dich an, dann sind Plan und Daten auf allen Geräten da. <button class="link" data-act="sbOpen">Anmelden</button></div>';
   if(isIOS() && !isStandalone() && location.protocol==='https:' && !S.settings.hideInstallHint)
     h+='<div class="note warn"><strong>Als App installieren:</strong> In Safari auf <em>Teilen</em> → <em>Zum Home-Bildschirm</em>, danach AOS immer über das Symbol öffnen. <button class="link small" data-act="hideInstall">Ausblenden</button></div>';
   h+=deloadNote()+ovToday(today)+ovWeek(today)+ovTestWeek(today);   // Wochenstreifen direkt unter der Heute-Karte
@@ -4014,7 +4014,7 @@ function ovTestWeek(today){ if(typeof REF==='undefined'||!REF.plan) return ''; c
   return '<div class="note"><strong>Letzte Blockwoche: Standortbestimmung.</strong> '+(notes.length?esc(notes.join(' ')):'Top-Sets innerhalb der RPE-Obergrenze, kein Maximaltest.')+' AOS übernimmt die Ergebnisse beim Speichern der Einheit automatisch unter <button class="link" data-act="go" data-view="tests">Verlauf</button>.</div>'; }
 function ovToday(today){
   const dayLbl='Heute · '+WD[weekdayOf(today)]+' '+fmtDate(today).slice(0,6);
-  if(typeof REF==='undefined' || !REF.plan) return '<div class="section hero"><div class="eyebrow">'+dayLbl+'</div><div class="hero-title">'+(sbReady()?'Plan wird geladen …':'Nicht angemeldet')+'</div></div>';
+  if(typeof REF==='undefined' || !REF.plan) return '<div class="section hero"><div class="eyebrow">'+dayLbl+'</div><div class="hero-title">'+(sbReady()?'Plan wird geladen …':'Nicht angemeldet')+'</div>'+(sbReady()?'':'<p class="muted">Melde dich an, dann sind Plan und Daten auf allen Geräten da.</p><button class="primary" data-act="sbOpen">Anmelden</button>')+'</div>';
   const due=plDue(today); const T=NUTRITION_ON && REF.nut ? nutTargets(today) : null;
   const typ=T ? T.label.replace(/\s*\(.*\)\s*$/,'') : '';
   let state='rest', title='Ruhetag', sub='', btn='';

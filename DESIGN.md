@@ -243,7 +243,8 @@ Weich gerundete Rechtecke: Markierungen und Balken 4 px (`--r-xs`), Badges 6 px 
 - **Aufklapp-Karten:** die ganze Kopfzeile ist Tippfläche (mindestens 48 px) und zeigt den wichtigsten Wert (letzter Wert + Veränderung).
 
 ### Navigation
-- Schwebende Tab-Leiste unten, Unschärfe-Hintergrund, nur Symbole; aktiver Tab Tiger-Rot mit weißem Symbol.
+- Schwebende Tab-Leiste unten, Unschärfe-Hintergrund, bewusst nur Symbole ohne Text (Entscheidung des Nutzers); aktiver Tab Tiger-Rot mit weißem Symbol.
+- Grauer Punkt oben rechts im Kopf = Speicherstatus (antippbar).
 
 ### Tageskarte mit Countdown (Signature)
 Große Karte mit Lichtkegel oben links: Datum und Phase klein, Tagestitel groß, darunter Countdown zum Kickoff als große Zahl und das Motto. Der emotionale Anker der App.

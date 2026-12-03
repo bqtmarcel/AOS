@@ -51,6 +51,9 @@ Verlauf und Profil bestehen fast nur aus zugeklappten Zeilen; Körpergewicht-Kur
 - ✅ [P2] Theming: Rundungen (`--r-xs/sm/chip`), Diagramm- und Chromfarben, Hover-Linie und Abdunklung als Tokens; alle Farben in DESIGN.md dokumentiert. Design-Prüfer: 0 Abweichungen.
 - ✅ Seitenbalken der Hinweisbox („Nicht angemeldet“) durch vollen Rahmen ersetzt (impeccable-Verbot).
 
+- ✅ [P2] Doppelte Meldung: ohne Anmeldung nur noch die Tageskarte mit Erklärung und Anmelde-Button.
+- Entschieden (Nutzer): Navigation unten bleibt ohne Text; grauer Punkt oben rechts = Speicherstatus (antippbar, mit Screenreader-Label) – kein Handlungsbedarf.
+
 ## Detector (impeccable detect, nach den Änderungen)
 Drei bestehende Muster, nicht Teil dieser Änderung – Entscheidung offen, da teils gewollt (Metallic-Look):
 - Verlaufs-Text in Überschriften (`background-clip:text`) → stattdessen Gewicht/Größe
@@ -63,5 +66,5 @@ Drei bestehende Muster, nicht Teil dieser Änderung – Entscheidung offen, da t
 2. ~~[P1] `/impeccable distill` – Vorschauwerte statt versteckter Inhalte~~ ✅
 3. ~~[P2] `/impeccable typeset` – Mindestschriftgröße~~ ✅
 4. ~~[P2] `/impeccable document` + `extract` – DESIGN.md und Farb-Tokens~~ ✅
-5. [P2] `/impeccable clarify` + `onboard` – Labels, Statuspunkt, Anmeldezustand
+5. ~~[P2] `/impeccable clarify` + `onboard` – Labels, Statuspunkt, Anmeldezustand~~ ✅ (Labels und Punkt bewusst so belassen)
 6. `/impeccable polish` – Abschluss
