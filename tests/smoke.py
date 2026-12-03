@@ -349,8 +349,10 @@ async def supabase_test(browser):
     # Team: Rollen, Rangliste, Coach-Übersicht, Admin, Teamkalender
     await page.evaluate("async()=>{ await teamMe(); ui.view='team'; render(); }"); await page.wait_for_timeout(200)
     if not await page.evaluate("isAdminUser() && document.querySelector('[data-view=\"team\"]')!=null"): errors.append('Team: Admin-Rolle bzw. Team-Ansicht fehlt')
-    # Rangliste: DOTS gegen Referenzwert (100 kg, Männer, 600 kg Total ≈ 369,3), eigener Eintrag nur mit Zustimmung
-    if abs(await page.evaluate("dots(600,100,'m')") - 369.3) > 0.2: errors.append('Rangliste: DOTS-Score weicht vom Referenzwert ab')
+    # Rangliste: AOS-Kraftindex = Last / KG^b × 10 (Oba 2014: Bank 0,559, Kniebeuge 0,496); Referenz 140 kg Bank bei 100 kg KG ≈ 106,7
+    if abs(await page.evaluate("kraftIndex('bench',140,100)") - 106.7) > 0.1: errors.append('Rangliste: Kraftindex weicht vom Referenzwert ab')
+    # fair statt kg/kg: 120-kg-Lineman mit 160 kg Bank liegt nicht hinter 80-kg-Skill-Spieler mit 115 kg (kg/kg wäre 1,33 vs. 1,44)
+    if not await page.evaluate("kraftIndex('bench',160,120) > kraftIndex('bench',115,80)"): errors.append('Rangliste: Kraftindex benachteiligt schwere Spieler')
     await page.evaluate("async()=>{ S.profile.rankOptIn=false; save(); await rkPublish(); }")
     if team['rank']: errors.append('Rangliste: ohne Zustimmung wurde etwas eingetragen')
     await page.evaluate("async()=>{ S.profile.rankOptIn=true; S.profile.sex='m'; S.bodyweight.push({id:'rb',date:todayISO(),kg:90}); S.tests.push({id:'rt',name:'Broad Jump',value:280,unit:'cm',date:todayISO()}); save(); await rkPublish(); await rkLoad(); render(); }")

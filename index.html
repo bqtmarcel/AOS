@@ -1912,7 +1912,7 @@ function viewOnboarding(){ const O=obState(), d=O.d, st=O.step; const dn={MON:'M
   if(st===2) b='<div class="fields">'+inp('ob-h','Größe (cm)',d.h,'inputmode="numeric"')+inp('ob-kg','Körpergewicht (kg)',d.kg,'inputmode="decimal"')+'</div>'+
       '<div class="fields">'+inp('ob-by','Geburtsjahr',d.by,'inputmode="numeric" placeholder="z. B. 2000"')+'</div>'+
       '<label>Geschlecht</label>'+obChips('obSet',[['sex:m','männlich'],['sex:w','weiblich']],v=>v==='sex:'+d.sex)+
-      '<p class="small muted">Das Geschlecht braucht AOS nur für den DOTS-Score der Rangliste. Dein Körpergewicht sehen andere Spieler nie.</p>';
+      '<p class="small muted">Der Kraftindex der Rangliste beruht auf Studien mit männlichen Football-Spielern. Dein Körpergewicht sehen andere Spieler nie.</p>';
   if(st===3) b='<label>Trainingserfahrung im Krafttraining</label>'+obChips('obSet',[['exp:einsteiger','Einsteiger (< 1 Jahr)'],['exp:fortgeschritten','Fortgeschritten (1–3 Jahre)'],['exp:erfahren','Erfahren (> 3 Jahre)']],v=>v==='exp:'+d.exp)+
       '<label>Umsetzen (Power Clean) technisch sicher?</label>'+obChips('obSet',[['clean:1','Ja'],['clean:0','Nein / weiß nicht']],v=>d.clean!=null && v==='clean:'+(d.clean?1:0))+
       '<p class="small muted">Ohne sichere Technik plant AOS statt Umsetzen Trap-Bar-Sprünge, Speed Pulls oder KB Swings.</p>';
@@ -4631,10 +4631,12 @@ function isStaffUser(){ return sbReady() && (sbRoles().includes('coach')||sbRole
 async function teamMe(){ if(!sbReady()) return; try{ const r=await sbApi('GET','/rest/v1/profiles?select=roles,name,active&id=eq.'+sbUid()); if(r[0]){ TEAM.roles=r[0].roles||[]; TEAM.name=r[0].name||''; TEAM.active=r[0].active; TEAM.loaded=true; sbStore(); } }catch(e){} }
 
 /* ---------- Ranglisten (M6) ---------- */
-/* DOTS (IPF/OpenPowerlifting): Score = Last × 500 / Polynom(Körpergewicht), Körpergewicht begrenzt (Männer 40–210 kg, Frauen 40–150 kg) */
-const DOTS_C={ m:[-0.000001093,0.0007391293,-0.1918759221,24.0900756,-307.75076], w:[-0.0000010706,0.0005158568,-0.1126655495,13.6175032,-57.96288] };
-function dots(kg, bw, sex){ const c=DOTS_C[sex==='w'?'w':'m']; if(!(kg>0)||!(bw>0)) return null; const x=Math.min(sex==='w'?150:210, Math.max(40,bw));
-  const d=c[0]*x**4+c[1]*x**3+c[2]*x**2+c[3]*x+c[4]; return Math.round(kg*500/d*100)/100; }
+/* AOS-Kraftindex (ersetzt DOTS am 03.12.2026): Last / Körpergewicht^b × 10 mit football-spezifischen Exponenten
+   aus NCAA-Division-I-Daten (Oba et al. 2014, J Strength Cond Res, doi:10.1519/JSC.0000000000000548): Bankdrücken 0,559 · Kniebeuge 0,496.
+   Kreuzheben nutzt den Kniebeuge-Exponenten (Unterkörper; keine eigene Football-Studie). Total = Summe der drei Einzelwerte.
+   Anders als kg/kg bevorzugt der Index keine leichten Spieler; Körpergewicht auf 50–180 kg begrenzt. */
+const KI_EXP={ squat:0.496, bench:0.559, hinge:0.496 };
+function kraftIndex(disc, kg, bw){ const b=KI_EXP[disc]; if(!b || !(kg>0) || !(bw>0)) return null; const x=Math.min(180, Math.max(50, bw)); return Math.round(kg/Math.pow(x,b)*100)/10; }
 const RK_DISC=[ ['squat','Kniebeuge',['high_bar_squat'],/kniebeuge|squat/i], ['bench','Bankdrücken',['bench_press'],/bankdr|bench/i],
   ['hinge','Kreuzheben',['trap_bar_deadlift','conventional_deadlift'],/kreuzheben|deadlift/i], ['broad','Broad Jump',['broad_jump'],/broad|weitsprung/i] ];
 /* e1RM nur aus Sätzen mit höchstens 5 Wdh und RPE ≥ 7 der letzten 8 Wochen (Protokolle und Tests) */
@@ -4648,7 +4650,8 @@ function rkBest(){ const from=addDays(todayISO(),-56); const out={};
   if(out.squat&&out.bench&&out.hinge) out.total={ value:Math.round((out.squat.value+out.bench.value+out.hinge.value)*10)/10 };
   return out; }
 function rkRows(){ const p=S.profile; if(!p.rankOptIn) return []; const bw=bwNow(); const best=rkBest(); const grp=(groupMix()[0]||{}).group||'';
-  return Object.entries(best).map(([k,b])=>({ athlete_id:sbUid(), discipline:k, name:p.name||TEAM.name||'', grp, value:b.value, score:k==='broad'||!bw?null:dots(b.value,bw,p.sex) })); }
+  const ki=k=>k==='broad'||!bw ? null : k==='total' ? Math.round(['squat','bench','hinge'].reduce((a,d)=>a+kraftIndex(d,best[d].value,bw),0)*10)/10 : kraftIndex(k,best[k].value,bw);
+  return Object.entries(best).map(([k,b])=>({ athlete_id:sbUid(), discipline:k, name:p.name||TEAM.name||'', grp, value:b.value, score:ki(k) })); }
 /* Eigene Werte hochladen (nach dem Abgleich); ohne Zustimmung alle eigenen Einträge löschen */
 async function rkPublish(){ if(!sbReady()) return; try{
   const rows=rkRows(); const keep=rows.map(r=>r.discipline);
@@ -4658,9 +4661,8 @@ async function rkPublish(){ if(!sbReady()) return; try{
 async function rkLoad(){ TEAM.rank=await sbApi('GET','/rest/v1/rankings?select=athlete_id,discipline,name,grp,value,score,updated_at'); return TEAM.rank; }
 function rankingSection(){
   const p=S.profile; const on=!!p.rankOptIn; const R=TEAM.rank;
-  let b='<p class="small">Ranglisten je Positionsgruppe und Pound for Pound (DOTS). Gezählt wird dein bestes geschätztes 1RM aus Sätzen mit höchstens 5 Wdh und RPE ≥ 7 der letzten 8 Wochen, beim Broad Jump der beste Test. Dein Körpergewicht sieht niemand.</p>'+
+  let b='<p class="small">Ranglisten je Positionsgruppe und Pound for Pound (AOS-Kraftindex). Gezählt wird dein bestes geschätztes 1RM aus Sätzen mit höchstens 5 Wdh und RPE ≥ 7 der letzten 8 Wochen, beim Broad Jump der beste Test. Dein Körpergewicht sieht niemand.</p>'+
     '<div class="row"><button class="'+(on?'':'primary')+'" data-act="rkOpt">'+(on?'Aus der Rangliste austreten':'Mitmachen')+'</button>'+(on?'':'')+'</div>';
-  if(on && !p.sex) b+='<p class="small">Für den DOTS-Score: <button class="link" data-act="rkSex" data-v="m">männlich</button> · <button class="link" data-act="rkSex" data-v="w">weiblich</button></p>';
   if(!R) b+='<p class="small muted">'+(TEAM.loading==='rank'?'Lädt …':'<button class="link" data-act="rkReload">Rangliste laden</button>')+'</p>';
   else if(!R.length) b+='<p class="small muted">Noch niemand eingetragen.</p>';
   else { const disc=ui.rkDisc||'total'; const grpSel=ui.rkGrp||'alle';
@@ -4668,11 +4670,11 @@ function rankingSection(){
     const groups=[...new Set(R.map(r=>r.grp).filter(Boolean))].sort();
     b+='<div>'+[['alle','Pound for Pound']].concat(groups.map(g=>[g,GROUP_NAME[g]||g])).map(([k,n])=>'<button class="chip" data-act="rkGrp" data-v="'+k+'" aria-pressed="'+(grpSel===k)+'">'+esc(n)+'</button>').join('')+'</div>';
     const pfp=grpSel==='alle' && disc!=='broad'; const L=R.filter(r=>r.discipline===disc && (grpSel==='alle'||r.grp===grpSel) && (!pfp||r.score!=null)).sort((a,c)=>pfp?(c.score-a.score):(c.value-a.value));
-    b+=L.length?'<table class="nostack"><thead><tr><th>#</th><th>Name</th><th style="text-align:right">'+(pfp?'DOTS':disc==='broad'?'cm':'kg')+'</th></tr></thead><tbody>'+L.map((r,i)=>'<tr'+(r.athlete_id===sbUid()?' style="font-weight:600"':'')+'><td>'+(i+1)+'</td><td>'+esc(r.name||'—')+' <span class="muted small">'+esc(r.grp)+'</span></td><td style="text-align:right">'+fmtNum(pfp?r.score:r.value)+'</td></tr>').join('')+'</tbody></table>':'<p class="small muted">Keine Einträge.</p>';
-    b+='<p class="small muted">'+(pfp?'Pound for Pound vergleicht über den DOTS-Score (Last relativ zum Körpergewicht). ':'')+'<button class="link" data-act="rkReload">aktualisieren</button></p>'; }
+    b+=L.length?'<table class="nostack"><thead><tr><th>#</th><th>Name</th><th style="text-align:right">'+(pfp?'Index':disc==='broad'?'cm':'kg')+'</th></tr></thead><tbody>'+L.map((r,i)=>'<tr'+(r.athlete_id===sbUid()?' style="font-weight:600"':'')+'><td>'+(i+1)+'</td><td>'+esc(r.name||'—')+' <span class="muted small">'+esc(r.grp)+'</span></td><td style="text-align:right">'+fmtNum(pfp?r.score:r.value)+'</td></tr>').join('')+'</tbody></table>':'<p class="small muted">Keine Einträge.</p>';
+    b+='<p class="small muted">'+(pfp?'Pound for Pound vergleicht über den AOS-Kraftindex: Last im Verhältnis zum Körpergewicht, mit Formeln aus Studien an Football-Spielern, damit leichte und schwere Spieler fair verglichen werden. ':'')+'<button class="link" data-act="rkReload">aktualisieren</button></p>'; }
   return '<section class="card"><h2>Rangliste</h2>'+b+'</section>'; }
 ACT.rkOpt = async ()=>{ const on=!S.profile.rankOptIn;
-  if(on){ confirmDlg('Rangliste','Dein Name, deine Positionsgruppe und deine besten Werte (geschätztes 1RM, Broad Jump, DOTS-Score) sind dann für alle Teammitglieder sichtbar. Dein Körpergewicht nicht. Du kannst jederzeit austreten.','Mitmachen', async ()=>{ S.profile.rankOptIn=true; save(); render(); await rkPublish(); await rkLoad(); render(); }); return; }
+  if(on){ confirmDlg('Rangliste','Dein Name, deine Positionsgruppe und deine besten Werte (geschätztes 1RM, Broad Jump, Kraftindex) sind dann für alle Teammitglieder sichtbar. Dein Körpergewicht nicht. Du kannst jederzeit austreten.','Mitmachen', async ()=>{ S.profile.rankOptIn=true; save(); render(); await rkPublish(); await rkLoad(); render(); }); return; }
   S.profile.rankOptIn=false; save(); await rkPublish(); await rkLoad().catch(()=>{}); render(); toast('Aus der Rangliste ausgetreten'); };
 ACT.rkSex = async el=>{ S.profile.sex=el.dataset.v; save(); await rkPublish(); await rkLoad().catch(()=>{}); render(); };
 ACT.rkDisc = el=>{ ui.rkDisc=el.dataset.v; render(); };

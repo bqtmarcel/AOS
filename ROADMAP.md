@@ -1,7 +1,7 @@
 # AOS – Roadmap: Mehrbenutzer, Positionsgruppen, Coach, Ranglisten
 
-Stand: 24.11.2026 · Version 1
-Fachliche Details: Mehrbenutzer-Spezifikation v1.7 in `AOS_DATA/docs` (Rollen, Datenmodell, Positionsgruppen, Onboarding und Einstieg, Coach-Übersicht, Ranglisten mit DOTS, Datenschutz).
+Stand: 03.12.2026 · Version 1
+Fachliche Details: Mehrbenutzer-Spezifikation v1.8 in `AOS_DATA/docs` (Rollen, Datenmodell, Positionsgruppen, Onboarding und Einstieg, Coach-Übersicht, Ranglisten mit AOS-Kraftindex, Datenschutz).
 Dieses Repo ist öffentlich: Hier stehen nur Aufgaben und Termine, keine persönlichen Werte.
 
 **Leitbild:** AOS ist eine footballspezifische S&C-Coaching-KI für die Spieler der Red Tigers. Eine regelbasierte Engine plant für jeden Athleten vollautomatisch, abgestimmt auf seine Position und seine Daten. Kein Sprachmodell, die App bleibt kompakt. Der Coach sieht alles, greift aber nicht in die Planung ein.
@@ -21,10 +21,10 @@ Dieses Repo ist öffentlich: Hier stehen nur Aufgaben und Termine, keine persön
 | **M1** | 21.11.–06.12.2026 | Neue Basis: Datenbank, Login, Migration | AOS läuft wie heute, auf Supabase | 12 / 12 ✅ |
 | **M2** | 21.11.2026 | Engine personenneutral | persönliche Vorlieben nur noch im Profil | 6 / 6 ✅ |
 | **M3** | 21.11.2026 | Positionsgruppen | Planung für alle Positionen | 10 / 12 |
-| **M4** | 28.12.2026–10.01.2027 | Einladungen, Onboarding, Datenschutz, Pilot | 3–5 Pilot-Athleten nutzen AOS | 9 / 13 |
+| **M4** | 28.12.2026–10.01.2027 | Einladungen, Onboarding, Datenschutz, Pilot | 3–5 Pilot-Athleten nutzen AOS | 10 / 14 |
 | **Start** | ab 11.01.2027 | Teamstart | alle eingeladenen Spieler | 0 / 2 |
 | **M5** | 11.–24.01.2027 | Coach-Übersicht | Coach sieht alle Athleten | 6 / 7 |
-| **M6** | 25.01.–07.02.2027 | Ranglisten mit DOTS | erste Ranglisten nach der Testwoche Anfang Februar | 5 / 6 |
+| **M6** | 25.01.–07.02.2027 | Ranglisten mit AOS-Kraftindex | erste Ranglisten nach der Testwoche Anfang Februar | 6 / 7 |
 | **Stopp** | 01.03.–21.03.2027 | Funktionsstopp bis zum ersten Spiel | nur Fehlerbehebungen | – |
 | später | ab Saison | Nachrichten Coach → Athlet prüfen; alten GitHub-Token löschen | Entscheidung, ob nötig | 0 / 2 |
 
@@ -88,6 +88,7 @@ Hinweis: Bestehende Profile planen weiter mit den bisherigen Vorlagen, bis der A
 - [x] **M4.5** Einstieg für spätere Starter: Einstiegsstufe 1–3 aus der Standortbestimmung (Beschwerden eine Stufe tiefer), Einstiegswochen parallel zum Teamkalender mit P1-Dosierung (RPE ≤ 7 bzw. 7,5), Team-Entlastung zählt als Einstieg, in P5/Saison nur RPE-Grenze, Eingangstests am Ende; Nachsteuerung nach Woche 1 (Woche nachsetzen bzw. vorzeitig beenden) ✅ 22.11.2026
 - [x] **M4.6** Teamkalender (Spiele, Feldtraining, Saisonstart) durch den Admin in der App pflegen (Team → Verwaltung → Teamkalender: Spiele, Feldtraining-Tage, Start und Dauer) ✅ 21.11.2026
 - [x] **M4.7** Push-Erinnerungen pro Athlet (Anmeldung je Gerät, Versand für alle) (Erinnerungen für alle aktiven Athleten mit eigenen Geräten und Uhrzeiten) ✅ 21.11.2026
+- [x] **M4.7b** Erinnerungen zuverlässig stündlich: Versand über Supabase (pg_cron + Edge Function `erinnerungen`, Schlüssel im Vault) statt GitHub-Zeitplan (lief nur 1–3× am Tag); Probelauf und Test-Push erfolgreich ✅ 03.12.2026
 - [x] **M4.8** 👤 Freigabe durch den Vorstand einholen ✅ 21.11.2026
 - [ ] **M4.9** 👤 Pilot ab ca. 04.01.: Pilot-Athleten einladen, eine Woche trainieren lassen, Rückmeldungen sammeln
 - [ ] **M4.10** Rückmeldungen aus dem Pilot umsetzen
@@ -114,8 +115,9 @@ Hinweis: Bestehende Profile planen weiter mit den bisherigen Vorlagen, bis der A
 - [x] **M6.1** Opt-in für Ranglisten im Profil (Team → Rangliste → Mitmachen, mit Hinweis was sichtbar wird) ✅ 21.11.2026
 - [x] **M6.2** Ranglisten-Ansicht in der Datenbank: nur Name, Gruppe, Disziplin, Wert bzw. Score, nie Körpergewicht (Tabelle rankings: Name, Gruppe, Disziplin, Wert, Score) ✅ 21.11.2026
 - [x] **M6.3** e1RM für Ranglisten nur aus Sätzen mit höchstens 5 Wdh und RPE ≥ 7 der letzten 8 Wochen ✅ 21.11.2026
-- [x] **M6.4** DOTS-Score (Männer/Frauen) berechnen und gegen einen Referenzrechner prüfen (Referenz 100 kg / 600 kg Total → 369,3 im Klicktest) ✅ 21.11.2026
+- [x] **M6.4** (ersetzt durch M6.7) DOTS-Score (Männer/Frauen) berechnen und gegen einen Referenzrechner prüfen (Referenz 100 kg / 600 kg Total → 369,3 im Klicktest) ✅ 21.11.2026
 - [x] **M6.5** Anzeige: Rangliste je Positionsgruppe und Pound for Pound ✅ 21.11.2026
+- [x] **M6.7** AOS-Kraftindex statt DOTS für Pound for Pound (football-spezifisch, Oba et al. 2014: e1RM / KG^b × 10; Referenz 140 kg Bank bei 100 kg → 106,7 im Klicktest; alte DOTS-Scores geleert, jede App rechnet neu) ✅ 03.12.2026
 - [ ] **M6.6** Prüfung: Athleten ohne Opt-in erscheinen nirgends; erste Ranglisten nach der Testwoche Anfang Februar
 
 ## Später
