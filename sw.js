@@ -1,6 +1,8 @@
 /* AOS Service Worker – speichert nur die App-Dateien für den Offline-Start.
    Daten (Supabase, Lebensmitteldatenbanken) laufen nicht über den Service Worker: fremde Adressen werden nicht zwischengespeichert. */
 const CACHE = 'aos-8cba72cdf2bd';
+// Übungsbilder: eigener Speicher, der App-Updates überdauert (Bilder ändern sich nicht). Gespeichert wird beim ersten Anzeigen.
+const IMG_CACHE = 'aosimg-v1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './img/tiger.png?v=1', './img/t.png?v=1'];
 
 self.addEventListener('install', e => {
@@ -24,10 +26,17 @@ self.addEventListener('fetch', e => {
     })());
     return;
   }
+  if (new URL(req.url).pathname.includes('/img/ex/')) {
+    e.respondWith(caches.open(IMG_CACHE).then(async c => {
+      const hit = await c.match(req); if (hit) return hit;
+      const net = await fetch(req); if (net && net.ok) c.put(req, net.clone()); return net;
+    }));
+    return;
+  }
   e.respondWith(caches.match(req).then(r => r || fetch(req)));
 });
 
-/* Erinnerungen: Push-Nachrichten aus der GitHub Action im Datenrepo anzeigen.
+/* Erinnerungen: Push-Nachrichten der Supabase-Funktion „erinnerungen“ anzeigen.
    Inhalt: { title, body, tag, url } – url ist relativ zur App (z. B. "#training"). */
 self.addEventListener('push', e => {
   let d = {};
