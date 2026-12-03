@@ -120,6 +120,17 @@ FLOW = """(async()=>{
     S.suggestionDecisions=Object.assign({}, kd, { ['sched|'+mon]:{ status:'geändert', tpl:null } });
     const got=lbl(); S.suggestionDecisions=kd;
     if(got!=='MiD1 DoD2 FrD3') return 'Aufrücken: nach abgesagtem Montag falsch ('+got+')'; }
+  // Zwei Einheiten ausgefallen: D1/D2 rücken auf, D3/D4-Übungen kommen dazu und stehen im Namen
+  { const mon=addDays(mondayOf(todayISO()),7); const kd=clone(S.suggestionDecisions||{});
+    const ids=Object.keys(REF.exMap); const sl=(id,ex,role,prio)=>({ id, role, prio, candidates:[ex], dose:{1:[3,'5']} });
+    const b={ id:'ZUS', start:mon, weeks:1, session_order:['D1','D2','D3','D4'], week_schedule:{MON:'D1',TUE:'D2',THU:'D3',FRI:'D4'},
+      templates:[ { id:'D1', name:'Lower A', group:'lower', slots:[sl('D1-1',ids[0],'main',1)] }, { id:'D2', name:'Upper A', group:'upper', slots:[sl('D2-1',ids[1],'main',1)] },
+                  { id:'D3', name:'Lower B', group:'lower', slots:[sl('D3-1',ids[2],'power',1)] }, { id:'D4', name:'Upper B', group:'upper', slots:[sl('D4-1',ids[3],'power',1)] } ] };
+    S.suggestionDecisions=Object.assign({}, kd, { ['sched|'+mon]:{ status:'geändert', tpl:null }, ['sched|'+addDays(mon,1)]:{ status:'geändert', tpl:null } });
+    const wp=plWeekPlan(b,1); const lbl=wp.upcoming.map(u=>WD_LONG[weekdayOf(u.date)].slice(0,2)+u.tpl).join(' '); const n1=plTplName(b,'D1',1), n2=plTplName(b,'D2',1); S.suggestionDecisions=kd;
+    if(lbl!=='DoD1 FrD2') return 'Zusammenlegen: Aufrücken falsch ('+lbl+')';
+    if(n1!=='D1 – Lower A / D3 Lower B' || n2!=='D2 – Upper A / D4 Upper B') return 'Zusammenlegen: Name falsch ('+n1+' | '+n2+')';
+    if(plTplName(b,'D1',null,[])!=='D1 – Lower A') return 'Zusammenlegen: Name ohne Zusatz falsch'; }
   // M4.2: Onboarding für neue Athleten
   { const kp=clone(S.profile), kt=clone(S.tests), kb=clone(S.bodyweight), kv=ui.view;
     S.profile.positions=[]; delete S.profile.onboarded; delete S.profile.entry; ACT.obOpen(); if(!document.getElementById('onboarding')) return 'Onboarding erscheint nicht';

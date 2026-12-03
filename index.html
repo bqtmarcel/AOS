@@ -2384,6 +2384,15 @@ function plSlotItem(sl, week){ const d=(sl.dose||{})[week]||[1,'']; return { slo
 function plSeq(sl){ const p=(REF.exMap[(sl.candidates||[])[0]]||{}).pattern||'';
   if(sl.role==='power') return /jump/.test(p)?0:p==='olympic'?1:2;
   if(sl.role==='main') return p==='squat'?0:/push|pull/.test(p)?1:p==='hinge'?2:3; return 0; }
+/* Name einer Einheit: Kommen in einer Woche mit weniger Einheiten Übungen aus anderen Einheiten dazu (plWeekPlan),
+   steht deren Schwerpunkt mit im Namen, z. B. „D1 – Lower Force + Acceleration / D3 Lower Power + Unilateral“.
+   from: Einheiten, aus denen tatsächlich Übungen in der Einheit stehen (sonst aus der Wochenverteilung). */
+function plTplName(b, tid, week, from){ const t=plTemplate(b,tid); if(!t) return tid||'';
+  let src=from;
+  if(!src){ const wp=week?plWeekPlan(b,week):null; src=wp&&wp.redistributed ? (wp.assign[tid]||[]).map(x=>x.from).filter(Boolean) : []; }
+  const parts=[...new Set(src)].filter(x=>x!==tid).map(x=>plTemplate(b,x)).filter(Boolean)
+    .sort((x,y)=>(b.session_order||[]).indexOf(x.id)-(b.session_order||[]).indexOf(y.id)).map(x=>x.id+' '+x.name);
+  return t.id+' – '+t.name+(parts.length?' / '+parts.join(' / '):''); }
 function plWeekPlan(b, week){
   const today=todayISO(); const mon=addDays(b.start,(week-1)*7);
   const mine=plSessions().filter(s=>s.planner.blockId===b.id && s.planner.week===week);
@@ -2798,7 +2807,7 @@ function plBuild(inp){
     const rank={ power:0, main:1, assistance:2, optional:3 };
     slots=wp.assign[t.id].map((x,i)=>Object.assign({}, x.sl, { from:x.from, _i:i }))
       .sort((a,z)=>(rank[a.role]??9)-(rank[z.role]??9) || plSeq(a)-plSeq(z) || (a.from?1:0)-(z.from?1:0) || a._i-z._i);
-    redist={ at:notes.length }; notes.push('');
+    redist={ mark:'\u0000redist' }; notes.push(redist.mark);   // Platzhalter: das Aufwärmen wird später vorne eingefügt
   }
   slots.forEach(slot=>{
     const d=(slot.dose||{})[week]; if(!d){ return; }
@@ -2899,7 +2908,7 @@ function plBuild(inp){
   const fit=plFit(items, limitMin, (b.warmup_min||rules.warmup_min||7), dropped);
   if(fit.steps.length) notes.push('Zeit: höchstens '+limitMin+' min → '+fit.steps.map(x=>/^weggelassen/.test(x)?(n=>n+(n===1?' Übung':' Übungen')+' weggelassen (siehe unten)')(x.split(',').length):x).join(', ')+'.'+(fit.over?' Die Grundübungen bleiben, deshalb ca. '+fit.min+' min.':''));
   if(redist){ const ext=items.filter(x=>x.from); const src=[...new Set(ext.map(x=>x.from))];
-    notes[redist.at]='Diese Woche '+wp.count+' statt '+wp.full+' Einheiten: AOS verteilt den ganzen Wochenumfang neu auf die verbleibenden Einheiten, jede höchstens '+sessionMax()+' min.'+
+    notes[notes.indexOf(redist.mark)]='Diese Woche '+wp.count+' statt '+wp.full+' Einheiten: AOS verteilt den ganzen Wochenumfang neu auf die verbleibenden Einheiten, jede höchstens '+sessionMax()+' min.'+
       (ext.length?' Hier dazu aus '+src.join(', ')+': '+ext.map(x=>x.ex.name_de).join(', ')+'.':''); }
   const E8=gmUse('R8_emom');
   items.forEach(x=>{ if(!x.pair) return; const y=items.find(z=>z!==x && z.pair===x.pair); if(!y) return; const first=items.indexOf(x)<items.indexOf(y);
@@ -2928,7 +2937,7 @@ function plToSession(P){
     notes:[x.note].concat(x.reasons).filter(Boolean).join(' '),
     planner:{ dbId:x.dbId, slotId:x.slotId, method:x.method, role:x.role, fastCheck:x.method==='velocity', range:x.slot.range||null, pair:x.pair||null, kontrast:!!x.kontrast, emom:x.emom||null }
   }));
-  return { id:uid('ses'), blockId:b.id, dayId:null, name:t.id+' – '+t.name, focus:t.goal||'', plannedDate:date, week:mondayOf(date),
+  return { id:uid('ses'), blockId:b.id, dayId:null, name:plTplName(b, t.id, null, P.items.map(x=>x.from).filter(Boolean)), focus:t.goal||'', plannedDate:date, week:mondayOf(date),
     status:'geplant', location:'', plan, dayVersion:null, log:null, skipReason:'', moves:[], createdAt:new Date().toISOString(),
     planner:{ planVersion:REF.plan.version, blockId:b.id, phase:P.due.phase?P.due.phase.id:null, week:P.week, wave:P.due.wave, templateId:t.id, cap:P.cap,
       checkin:{ readiness:P.inp.readiness, sleep:P.inp.sleep, pain:P.inp.pain, regions:P.inp.regions, avail:P.inp.avail, grip:!!P.inp.grip, noEquip:P.inp.noEquip, loc:P.inp.loc||null, locName:(P.inp.loc&&locById(P.inp.loc)||{}).name||null },
@@ -3820,7 +3829,7 @@ function ovToday(today){
     btn='<button class="block" data-act="startLog" data-id="'+due.doneToday.id+'">Protokoll ansehen</button>'; }
   else if(due.plannedToday && !due.plannedToday.planner){ state='open'; title=due.plannedToday.name; sub='offen · bereit zum Erfassen';
     btn=phBtn((ui.sessionId===due.plannedToday.id&&isLive())||due.plannedToday.draft?'Einheit fortsetzen':'Einheit erfassen','data-act="startLog" data-id="'+due.plannedToday.id+'"'); }
-  else if(due.block && due.tpl && !due.offday){ const t=plTemplate(due.block, due.tpl); state='open'; title=t.id+' – '+t.name;
+  else if(due.block && due.tpl && !due.offday){ const t=plTemplate(due.block, due.tpl); state='open'; title=plTplName(due.block, t.id, due.week);
     sub='ca. '+Math.min(sessionMax(), Math.round(t.time_min*plDurFactor()))+' min';
     btn=phBtn('Einheit starten','data-act="go" data-view="training"'); }
   else if(isFieldDay(today)){ title='Kein Gym – '+((fieldCfg()||{}).name||'Feldtraining'); sub=((fieldCfg()||{}).time||'')+' · siehe unten'; }
@@ -4199,7 +4208,7 @@ function weekUpcoming(today){ if(typeof REF==='undefined'||!REF.plan) return nul
 function weekPreview(today){ const W=weekUpcoming(today); if(!W) return '';
   const rows=W.L.map(u=>{ const t=plTemplate(u.b,u.tpl); let P=null;
     try{ P=plBuild(Object.assign(plDefaults(), { date:u.date, tpl:u.tpl, readiness:3, loc:locDefault(u.date) })); }catch(e){ P={ error:'Vorschau nicht möglich.' }; }
-    const head=WD[weekdayOf(u.date)]+' '+fmtDate(u.date).slice(0,6)+' · '+t.id+' – '+t.name;
+    const head=WD[weekdayOf(u.date)]+' '+fmtDate(u.date).slice(0,6)+' · '+(P&&P.items?plTplName(u.b, t.id, null, P.items.map(x=>x.from).filter(Boolean)):plTplName(u.b, t.id, plWeek(u.b,u.date)));
     let body='';
     if(P.error) body='<p class="small muted">'+esc(P.error)+'</p>';
     else body='<p class="small muted">inkl. Aufwärmen · RPE ≤ '+fmtNum(P.cap)+'</p>'+
@@ -4223,7 +4232,7 @@ function plSection(){
       (n?'<div class="small muted">Nächste Einheit: <strong>'+esc(n.tpl)+'</strong> · '+WD[weekdayOf(n.date)]+' '+fmtDate(n.date).slice(0,6)+'</div><div class="row" style="margin-top:12px"><button data-act="plDate" data-d="'+n.date+'">Vorschau ansehen</button></div>':'')+'</div>'; }
   let h='<div class="section">';
   h+='<div class="eyebrow">'+(p.date===today?'Heute':WD[weekdayOf(p.date)]+' '+fmtDate(p.date).slice(0,6))+(b?' · '+esc((due.phase?due.phase.id+' · ':'')+'Woche '+due.week):'')+back+'</div>';
-  if(t) h+='<div style="font-size:1.45rem;font-weight:600;letter-spacing:-.03em;line-height:1.2;margin:8px 0 6px">'+esc(t.id+' – '+t.name)+'</div>';
+  if(t) h+='<div style="font-size:1.45rem;font-weight:600;letter-spacing:-.03em;line-height:1.2;margin:8px 0 6px">'+esc(plTplName(b, t.id, due.week))+'</div>';
   if(due.offday || (pin.tpl && due.tpl && pin.tpl!==due.tpl) || (due.why && !/^laut Wochenplan/.test(due.why))) h+='<p class="small muted">'+esc(due.why)+'</p>';
   due.warnings.filter(w=>!/entfällt/.test(w)).forEach(w=>{ h+='<div class="note warn small">'+esc(w)+'</div>'; });
   if(due.doneToday){ h+='<div class="note small">✓ '+esc(due.doneToday.name)+' ist erledigt. <button class="link" data-act="startLog" data-id="'+due.doneToday.id+'">Protokoll ansehen</button></div>'; }
