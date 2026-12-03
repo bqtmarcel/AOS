@@ -3111,7 +3111,9 @@ function plBuild(inp){
   const E8=gmUse('R8_emom');
   items.forEach(x=>{ if(!x.pair) return; const y=items.find(z=>z!==x && z.pair===x.pair); if(!y) return; const first=items.indexOf(x)<items.indexOf(y);
     if(x.kontrast){ const pz=(K4&&K4.pause_dazwischen_s)||[20,60];
-      x.reasons.unshift(first ? 'Kontrastpaar mit '+y.ex.name_de+': nach jedem Satz '+pz[0]+'–'+pz[1]+' s, dann '+y.ex.name_de+' maximal explosiv, danach volle Pause.' : 'Kontrastpaar: direkt nach '+y.ex.name_de+', jede Wdh maximal explosiv, danach volle Pause.');
+      const pzT=pz[1]>=120 ? fmtSec(pz[0])+'–'+fmtSec(pz[1])+' min' : pz[0]+'–'+pz[1]+' s';
+      const fill=((K4&&K4.pause_fuellen)||[]).map(id=>REF.exMap&&REF.exMap[id]?REF.exMap[id].name_de:null).filter(Boolean);
+      x.reasons.unshift(first ? 'Kontrastpaar mit '+y.ex.name_de+': nach jedem Satz '+pzT+' Pause'+(fill.length?' (in der Pause locker '+fill.slice(0,2).join(' oder ')+')':'')+', dann '+y.ex.name_de+' maximal explosiv, danach volle Pause.' : 'Kontrastpaar: '+(pz[1]>=120?'nach der Pause':'direkt')+' nach '+y.ex.name_de+', jede Wdh maximal explosiv, danach volle Pause.');
       if(first) x.rest=pz.slice(); return; }
     x.reasons.unshift('Supersatz mit '+y.ex.name_de+': abwechselnd je 1 Satz, '+(first?'kurz wechseln, Pause erst nach '+y.ex.name_de+'.':'danach Pause.')+(E8&&!first?' Takt: EMOM '+fmtSec(E8.intervall_s||120)+' – alle '+fmtSec(E8.intervall_s||120)+' min eine Runde starten, der Timer zählt bis zur nächsten Runde.':''));
     if(first) x.rest=[20,30]; else if(E8) x.emom=E8.intervall_s||120; });
