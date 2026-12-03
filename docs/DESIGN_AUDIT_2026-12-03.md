@@ -43,9 +43,19 @@ Verlauf und Profil bestehen fast nur aus zugeklappten Zeilen; Körpergewicht-Kur
 - Countdown + Motto als emotionaler Anker; Wochenstreifen gibt schnellen Überblick.
 - Technik: `lang="de"`, Skip-Link, `prefers-reduced-motion`, `:focus-visible`, Safe-Area, kein Querscrollen, keine JS-Fehler, alle Buttons und Felder haben Namen.
 
+## Erledigt (03.12.2026)
+- ✅ [P1] Tippflächen: ganze Karte (`.pdet>summary`, min. 48 px) und alle inneren Aufklappzeilen (min. 44 px) antippbar, mit Tipp-Rückmeldung; Folgezeilen hängend eingerückt. Nachgemessen: keine Aufklappzeile mehr unter 24 px.
+- ✅ [P1] Vorschauwerte in den Kopfzeilen: Körpergewicht mit Veränderung (z. B. „+1 kg in 7 Tagen“, Vergleich bis 28 Tage zurück), Wochenbelastung mit Vorwoche, Testergebnisse mit letztem Test und Differenz zum vorigen, Verlauf mit Datum der letzten Einheit. Bewusst Zahlen statt Mini-Diagrammen (impeccable: keine Sparklines als Platzhalter für Inhalt).
+
+## Detector (impeccable detect, nach den Änderungen)
+Drei bestehende Muster, nicht Teil dieser Änderung – Entscheidung offen, da teils gewollt (Metallic-Look):
+- Verlaufs-Text in Überschriften (`background-clip:text`) → stattdessen Gewicht/Größe
+- Roter Leucht-Schatten um aktive rote Buttons (`#f60100`) → neutrale Höhen-Schatten
+- Streifen-Verlauf als Dekoration (vermutlich `///` im heutigen Tag) → hinweis, kein Fehler
+
 ## Empfohlene Reihenfolge
-1. [P1] `/impeccable adapt` – Tippflächen der Aufklapp-Zeilen
-2. [P1] `/impeccable distill` – Vorschauwerte statt versteckter Inhalte
+1. ~~[P1] `/impeccable adapt` – Tippflächen der Aufklapp-Zeilen~~ ✅
+2. ~~[P1] `/impeccable distill` – Vorschauwerte statt versteckter Inhalte~~ ✅
 3. [P2] `/impeccable typeset` – Mindestschriftgröße
 4. [P2] `/impeccable document` + `extract` – DESIGN.md und Farb-Tokens
 5. [P2] `/impeccable clarify` + `onboard` – Labels, Statuspunkt, Anmeldezustand

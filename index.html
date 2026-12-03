@@ -132,6 +132,7 @@ input[type=date]{max-width:100%;appearance:none;text-align:left}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 12px}
 details summary{cursor:pointer;margin:6px 0;color:var(--muted);font-size:.84rem;list-style:none}
 details summary::-webkit-details-marker{display:none}
+details:not(.section):not(.hints)>summary{display:flex;align-items:center;min-height:44px;margin:0}
 details summary::before{content:'+';display:inline-block;width:16px;color:var(--text)}
 details[open]>summary::before{content:'–'}
 
@@ -335,7 +336,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .loc-card .chip[data-act="locDay"]{padding:6px 0;width:calc((100% - 36px)/7);margin:0 6px 0 0;font-size:.8rem}
 .loc-card .chip[data-act="locDay"]:last-child{margin-right:0}
 .loc-sum{margin:6px 0 4px;color:var(--muted);border-left:2px solid var(--line2);padding-left:10px}
-.pdet:not([open]){padding-top:14px;padding-bottom:14px}.pdet[open]>summary{margin-bottom:10px}.pdet>summary{margin:0}
+.pdet{padding-top:0}.pdet:not([open]){padding-bottom:0}
+.pdet>summary{margin:0 -16px;padding:14px 16px;min-height:48px;box-sizing:border-box;border-radius:var(--r-card);-webkit-tap-highlight-color:transparent;transition:background-color .2s var(--ease)}
+.pdet>summary:active{background-color:var(--accent-soft)}
+.pdet>summary{padding-left:32px;text-indent:-16px}.pdet>summary::before{text-indent:0}
+.pdet[open]>summary{margin-bottom:4px;border-bottom-left-radius:0;border-bottom-right-radius:0}
 .pdet .loc-card{margin:10px 0}
 .pdet-b>.table-wrap:last-child,.pdet-b>details:last-child{margin-bottom:2px}
 .add-row{margin-top:16px}
@@ -532,6 +537,7 @@ main>h1+*{margin-top:0}
   body{background:#fff;color:#000;font-size:12pt}
   main{padding:0;max-width:none}
   .section{border:0;padding:0;margin:0 0 10pt;background:none;box-shadow:none}
+  .pdet>summary{margin:0;padding:0;min-height:0}
   .ex{break-inside:avoid;border:1px solid #999;background:none;box-shadow:none}
 }
 </style>
@@ -1488,7 +1494,7 @@ function viewTests(){
   let bwb= pts.length>=2 ? lineChart(pts,{unit:'kg',goal:goalW,label:'Körpergewicht',trend:true})+'<p class="small muted" style="margin-top:4px">Linie: 7-Tage-Schnitt · Punkte: einzelne Messungen</p>' : '<p class="small muted">Für ein Diagramm werden mindestens zwei Messungen mit Datum benötigt.</p>';
   bwb+='<details><summary class="small">Alle Messungen ('+bws.length+')</summary><div class="table-wrap"><table><thead><tr><th>Datum</th><th>Gewicht</th><th>Notiz</th><th></th></tr></thead><tbody>'+
     bws.slice().reverse().map(x=>'<tr><td>'+(x.date?fmtDate(x.date):badge('Datum fehlt','warn'))+'</td><td>'+(x.approx?'≈ ':'')+fmtNum(x.kg)+' kg</td><td>'+esc(x.note)+' '+srcBadge(x)+'</td><td><button class="small" data-act="editBw" data-id="'+x.id+'">Bearbeiten</button></td></tr>').join('')+'</tbody></table></div></details>';
-  h+=pdet('v-bw','Körpergewicht',lastBw?(lastBw.approx?'≈ ':'')+fmtNum(lastBw.kg)+' kg'+(lastBw.date?' · '+fmtDateShort(lastBw.date):''):'noch keine Messung',bwb);
+  h+=pdet('v-bw','Körpergewicht',lastBw?(lastBw.approx?'≈ ':'')+fmtNum(lastBw.kg)+' kg'+(lastBw.date?' · '+fmtDateShort(lastBw.date):'')+bwTrend(bws,lastBw):'noch keine Messung',bwb);
   h+=goalsSection();
   // Tests
   const names=[...new Set(S.tests.map(t=>t.name))];
@@ -1500,12 +1506,20 @@ function viewTests(){
     tb+='<h3>'+esc(cat)+'</h3>';
     cn.forEach(n=>tb+=testCard(n));
   });
-  h+=pdet('v-tests','Testergebnisse',names.length===1?'1 Test':names.length+' Tests',tb);
+  const lastT=S.tests.filter(t=>t.date&&t.value!=null).slice().sort((a,b)=>a.date<b.date?1:-1)[0];
+  h+=pdet('v-tests','Testergebnisse',(names.length===1?'1 Test':names.length+' Tests')+(lastT?' · zuletzt '+lastT.name+' '+fmtNum(lastT.value)+(lastT.unit?' '+lastT.unit:'')+testDelta(lastT):''),tb);
   // Trainingsverlauf
-  const nLog=loggedSessions().length;
-  h+=pdet('v-prog','Verlauf',nLog===1?'1 Einheit':nLog+' Einheiten',trainingProgress());
+  const logs=loggedSessions(), nLog=logs.length;
+  h+=pdet('v-prog','Verlauf',(nLog===1?'1 Einheit':nLog+' Einheiten')+(nLog?' · zuletzt '+fmtDateShort(sessionDate(logs[nLog-1])):''),trainingProgress());
   return h;
 }
+/* Vorschauwerte für zugeklappte Karten: Veränderung statt nur letzter Wert */
+function signed(d,unit){ return (d>0?'+':d<0?'−':'±')+fmtNum(Math.abs(d))+(unit?' '+unit:''); }
+function bwTrend(bws,last){ if(!last||!last.date) return '';
+  const ref=bws.filter(x=>x.date&&x.kg!=null&&x.date<last.date&&daysBetween(x.date,last.date)<=28)[0]; if(!ref) return '';
+  const n=daysBetween(ref.date,last.date); return ' · '+signed(Math.round((last.kg-ref.kg)*10)/10,'kg')+' in '+(n>=14?Math.round(n/7)+' Wo.':n+' Tag'+(n===1?'':'en')); }
+function testDelta(t){ const prev=S.tests.filter(x=>x.name===t.name&&x.unit===t.unit&&x.date&&x.value!=null&&x.date<t.date).sort((a,b)=>a.date<b.date?1:-1)[0];
+  return prev?' ('+signed(Math.round((t.value-prev.value)*100)/100)+')':''; }
 /* ---------- Standortbestimmung: beste Sätze der letzten 7 Tage als Testergebnis übernehmen (Spezifikation 3.8) ---------- */
 const TEST_SYN=[['kniebeuge','squat'],['kreuzheben','deadlift'],['bankdrücken','bench'],['klimmzug','pull'],['klimmzüge','pull'],['liegestütz','push-up']];
 function normName(n){ let x=String(n||'').toLowerCase().replace(/[()–-]/g,' '); TEST_SYN.forEach(([a,b])=>{ x=x.split(a).join(b); }); return x.split(/\s+/).filter(w=>w.length>1).sort().join(' '); }
@@ -1575,7 +1589,8 @@ function loadSection(){
     'Der Vergleich startet erst, wenn in mindestens 3 der letzten 4 Wochen Belastung eingetragen ist und der Schnitt bei mindestens '+LOAD_MIN_CHRONIC+' AU liegt – vorher fehlt eine verlässliche Basis.',
     'Warum: Belastung soll schrittweise steigen. Plötzliche Sprünge, etwa wenn ab Jänner das Feldtraining dazukommt, erhöhen das Verletzungsrisiko.'
   ], 'So funktioniert’s');
-  return pdet('v-load','Wochenbelastung','diese Woche '+tot(cur)+' AU'+(ratio!=null&&ratio>LOAD_UP?' · stark gestiegen':''), b);
+  const prevW=W[W.length-2];
+  return pdet('v-load','Wochenbelastung','diese Woche '+tot(cur)+' AU'+(prevW&&tot(prevW)?' · Vorwoche '+tot(prevW)+' AU':'')+(ratio!=null&&ratio>LOAD_UP?' · stark gestiegen':''), b);
 }
 function testCard(name){
   const list=S.tests.filter(t=>t.name===name).slice().sort((a,b)=>{ if(a.date&&b.date) return a.date<b.date?-1:1; if(a.date) return 1; if(b.date) return -1; return 0; });
