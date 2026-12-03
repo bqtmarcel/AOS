@@ -2271,7 +2271,8 @@ function apBuildBlock(phase, prev, prev2){
     const okF=id=>{ const e=REF.exMap[id]; return e && (!e.phases||e.phases.includes(phase.id)) && !(e.equipment_check||[]).length && !gmOff(id) && !(C&&C.excl.has(id)); };
     const pool=(FI.pool||[]).filter(okF); const pick=pool.find(id=>!used.has(id)) || pool[0];
     if(pick){ const sl=buildSlot(fT.id, { k:'finisher', role:'optional', prio:FI.prio||3 }, fT.id+'-F', [pick].concat(pool.filter(id=>id!==pick).slice(0,1)));
-      const [d0,d1]=FI.durchgaenge||[2,3]; types.forEach((wt,w)=>{ sl.dose[w+1]=[(wt==='D'||wt==='DT'||wt[0]==='V')?d0:d1, (FI.strecke_m||20)+' m']; });
+      const [d0,d1]=FI.durchgaenge||[2,3]; const SM=[].concat(FI.strecke_m||20);   // Strecke als Spanne (10–15 m): leichte Wochen unten, sonst oben
+      types.forEach((wt,w)=>{ const easy=(wt==='D'||wt==='DT'||wt[0]==='V'); sl.dose[w+1]=[easy?d0:d1, (easy?SM[0]:SM[SM.length-1])+' m']; });
       sl.rest=[FI.pause_s||45, FI.pause_s||45]; sl.method='load_distance'; sl.finisher=true;
       sl.note='Finisher: zügig, technisch sauber, nicht bis zur Erschöpfung.'+(REF.exMap[pick].cue?' '+REF.exMap[pick].cue:''); fT.slots.push(sl); } }
   // Standortbestimmung: Broad Jump in der Testwoche (erste Unterkörper-Einheit), wenn er nicht ohnehin geplant ist
@@ -2887,6 +2888,11 @@ function plWarmup(G, t, date){ const half=t.group||'full'; const wk=Math.floor(d
   pool.slice(0,k).forEach(id=>{ const e=REF.exMap[id]; const sets=SP.saetze||3; let reps=SP.wdh||6; const cpr=e.contacts_per_rep||0;
     if(cpr){ const room=max-c; if(room<cpr*sets*reps) reps=Math.floor(room/(cpr*sets)); if(reps<1) return; c+=cpr*sets*reps; }
     sp.push(e.name_de+' '+sets+' × '+reps+(e.unilateral?'/S':'')); });
+  // Gleichgewicht/Landung (R1, ab 03.12.2026): eine Übung je Einheit, rotiert wöchentlich; Landungen zählen als Kontakte
+  const L=G.landung; if(L){ const lp=(half==='upper'?L.pool_oben:L.pool_unten)||[]; if(lp.length){ const nm=lp[((wk%lp.length)+lp.length)%lp.length];
+    const ls=L.saetze||2; let lr=L.wdh||4; const lc=half==='upper'?0:(L.kontakte_pro_wdh||0);
+    if(lc){ const room=max-c; if(room<lc*ls*lr*2) lr=Math.floor(room/(lc*ls*2)); }
+    if(!lc || lr>=1){ c+=lc*ls*lr*2; sp.push(nm+' '+ls+' × '+(half==='upper'?(L.dauer_s_oben||20)+' s':lr)+'/S'); } } }
   const dur=G.dauer_min||[6,10];
   return { contacts:c, general:g, specific:sp, text:'Aufwärmen ('+dur[0]+'–'+dur[1]+' min): '+g.join(', ')+' je '+(A.saetze||2)+' × '+(A.dauer_s||40)+' s, dann '+sp.join(', ')+' ('+(SP.pause_s||30)+' s Pause). Danach die Aufwärmsätze der ersten Übung.' }; }
 

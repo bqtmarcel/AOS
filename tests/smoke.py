@@ -27,9 +27,9 @@ DEMO = """(()=>{
     ex('broad_jump','Standweitsprung','jump','power',[],['quality'],1) ]};
   const dose={'1':[3,'5'],'2':[3,'5'],'3':[3,'5']};
   const P={ name:'Demo-Plan', version:'DEMO-1', season:{first_game:[addDays(mon,90)]}, rules:{pain_threshold:3,max_session_min:65,warmup_min:7,leg_regions:['knee'],increments_kg:{high_bar_squat:2.5,bench_press:2.5},
-      gelernte_muster:{R1_aufwaermen:{aktiv:true,allgemein:{uebungen:2,saetze:2,dauer_s:40,pool:['Jumping Jacks','High Knees']},spezifisch:{uebungen:[2,3],saetze:3,wdh:6,pool_unten:['broad_jump'],pool_oben:['pull_up']},sprungkontakte_max:15},
+      gelernte_muster:{R1_aufwaermen:{aktiv:true,allgemein:{uebungen:2,saetze:2,dauer_s:40,pool:['Jumping Jacks','High Knees']},spezifisch:{uebungen:[2,3],saetze:3,wdh:6,pool_unten:['broad_jump'],pool_oben:['pull_up']},landung:{saetze:2,wdh:4,kontakte_pro_wdh:1,pool_unten:['Hop & Stick'],pool_oben:['Einbeinstand'],dauer_s_oben:20},sprungkontakte_max:15},
         R2_topsatz_backoff:{aktiv:true,ab_phase:'P2',wochen:['build_heavy','peak','peak_test'],backoff_prozent_vom_topsatz:[88,95]},R3_pausen_nutzen:{aktiv:true},R4_kontrastpaare:{aktiv:true,phasen:['P1','P2'],readiness_min:3,runden:[3,5],pause_dazwischen_s:[20,60]},
-        R5_speed_strength:{aktiv:true},R6_teil_rom:{aktiv:true},R7_feld_drills:{aktiv:true,testwoche:['10 yd']},R8_emom:{aktiv:true,intervall_s:120},R9_finisher:{aktiv:true,prio:3,durchgaenge:[2,3],strecke_m:20,pause_s:45,pool:['broad_jump']}}},
+        R5_speed_strength:{aktiv:true},R6_teil_rom:{aktiv:true},R7_feld_drills:{aktiv:true,testwoche:['10 yd']},R8_emom:{aktiv:true,intervall_s:120},R9_finisher:{aktiv:true,prio:3,durchgaenge:[2,3],strecke_m:[10,15],pause_s:45,pool:['broad_jump']}}},
     phases:[{id:'P1',name:'P1 Demo',start:mon,end,rpe_cap:[7,8]},{id:'P2',name:'P2 Demo (automatisch)',start:addDays(end,1),end:addDays(end,28),rpe_cap:[8,8]}],
     blocks:[{ id:'DEMO-B1', name:'Demo-Block', phase:'P1', start:mon, weeks:3, rpe_cap:[7,8], status:'bestätigt',
       week_wave:{'1':'Einstieg','2':'Aufbau','3':'Test'}, week_schedule:{MON:'A',WED:'B',FRI:'A'}, week_overrides:{}, session_order:['A','B'],
@@ -360,6 +360,10 @@ async def supabase_test(browser):
     if abs(await page.evaluate("kraftIndex('bench',140,100)") - 106.7) > 0.1: errors.append('Rangliste: Kraftindex weicht vom Referenzwert ab')
     # fair statt kg/kg: 120-kg-Lineman mit 160 kg Bank liegt nicht hinter 80-kg-Skill-Spieler mit 115 kg (kg/kg wäre 1,33 vs. 1,44)
     if not await page.evaluate("kraftIndex('bench',160,120) > kraftIndex('bench',115,80)"): errors.append('Rangliste: Kraftindex benachteiligt schwere Spieler')
+    # R1: Landeübung im Aufwärmen, Kontakte bleiben im Limit; Einbeinstand an Oberkörpertagen ohne Kontakte
+    wu = await page.evaluate("(()=>{const G={allgemein:{uebungen:2,saetze:2,dauer_s:40,pool:['Jumping Jacks']},spezifisch:{uebungen:[2,3],saetze:3,wdh:6,pool_unten:[],pool_oben:[]},landung:{saetze:2,wdh:4,kontakte_pro_wdh:1,pool_unten:['Hop & Stick'],pool_oben:['Einbeinstand'],dauer_s_oben:20},sprungkontakte_max:15}; const lo=plWarmup(G,{group:'lower'},todayISO()), up=plWarmup(G,{group:'upper'},todayISO()); return {lo:lo.text, lc:lo.contacts, up:up.text, uc:up.contacts};})()")
+    if 'Hop & Stick 2 × ' not in wu['lo'] or wu['lc'] > 15: errors.append('Aufwärmen: Landeübung fehlt oder Kontakte über Limit: '+str(wu))
+    if 'Einbeinstand 2 × 20 s/S' not in wu['up'] or wu['uc'] != 0: errors.append('Aufwärmen: Gleichgewicht Oberkörper falsch: '+str(wu))
     await page.evaluate("async()=>{ S.profile.rankOptIn=false; save(); await rkPublish(); }")
     if team['rank']: errors.append('Rangliste: ohne Zustimmung wurde etwas eingetragen')
     await page.evaluate("async()=>{ S.profile.rankOptIn=true; S.profile.sex='m'; S.bodyweight.push({id:'rb',date:todayISO(),kg:90}); S.tests.push({id:'rt',name:'Broad Jump',value:280,unit:'cm',date:todayISO()}); save(); await rkPublish(); await rkLoad(); render(); }")
