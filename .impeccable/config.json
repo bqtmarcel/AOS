@@ -1,0 +1,33 @@
+{
+  "hook": {
+    "enabled": true,
+    "limits": {
+      "maxFindings": 5,
+      "maxChars": 8000
+    }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-03T19:55:27.016Z",
+        "reason": "User confirmed: Chromverlauf in Überschriften und Marke ist gewollter Look (DESIGN.md)"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-03T19:55:27.029Z",
+        "reason": "User confirmed: rotes Glühen nur unter Signal-Elementen ist gewollt (DESIGN.md)"
+      }
+    ]
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T20:00:00Z",
+  "title": "Design System: AOS – Athlete Operating System",
+  "extensions": {
+    "colorMeta": {
+      "tiger-red": { "role": "primary", "displayName": "Tiger-Rot", "canonical": "#f60100", "tonalRamp": ["#3d0100", "#6b0100", "#9a0000", "#c40000", "#f60100", "#ff5a4c", "#ff9a90", "#ffd3ce"] },
+      "chrome-white": { "role": "neutral", "displayName": "Chrom-Weiß", "canonical": "#e6e7e9" },
+      "pitch-black": { "role": "neutral", "displayName": "Spielfeld-Schwarz", "canonical": "#0d0e10" },
+      "locker-graphite": { "role": "neutral", "displayName": "Kabinen-Graphit", "canonical": "#141517" },
+      "bench-steel": { "role": "neutral", "displayName": "Bank-Stahl", "canonical": "#1c1e21", "tonalRamp": ["#0d0e10", "#141517", "#1c1e21", "#212428", "#26292d", "#2f3237", "#3a3e44", "#4a4e55"] },
+      "text-primary": { "role": "neutral", "displayName": "Text", "canonical": "#ececee" },
+      "text-muted": { "role": "neutral", "displayName": "Text gedämpft", "canonical": "#8f9298" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Ansichtstitel als Chromverlauf." },
+      "label": { "displayName": "Label", "purpose": "Abschnittsüberschriften in Großbuchstaben." },
+      "body": { "displayName": "Body", "purpose": "Fließtext und Hinweise." },
+      "data": { "displayName": "Data", "purpose": "Diagrammachsen und Messwerte." }
+    },
+    "shadows": [
+      { "name": "edge", "value": "inset 0 1px 0 rgba(255,255,255,.13), inset 0 -1px 0 rgba(0,0,0,.35)", "purpose": "Lichtkante auf jeder erhabenen Fläche." },
+      { "name": "lift", "value": "0 1px 2px rgba(0,0,0,.4), 0 10px 28px -8px rgba(0,0,0,.55)", "purpose": "Karten anheben." },
+      { "name": "well", "value": "inset 0 2px 6px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.06)", "purpose": "Vertiefte Eingabefelder." },
+      { "name": "red-glow", "value": "0 8px 22px -8px rgba(246,1,0,.55)", "purpose": "Nur unter roten Signal-Elementen." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(.22,1,.36,1)", "purpose": "Standard für Zustandswechsel." }
+    ],
+    "breakpoints": [
+      { "name": "desktop", "value": "761px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Die eine Hauptaktion einer Ansicht, Tiger-Rot-Lack.",
+      "html": "<button class=\"ds-btn-primary\">+ Gewicht</button>",
+      "css": ".ds-btn-primary{font:500 .9rem -apple-system,BlinkMacSystemFont,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:0;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25);background:linear-gradient(180deg,#ff5a4c 0%,#f60100 46%,#c40000 54%,#e30a02 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.3),0 8px 22px -8px rgba(246,1,0,.55),0 2px 4px rgba(0,0,0,.5);cursor:pointer}.ds-btn-primary:active{background:linear-gradient(180deg,#d40000,#b00000);transform:scale(.98)}.ds-btn-primary:focus-visible{outline:2px solid #e6e7e9;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Weitere Aktionen, Stahl mit Lichtkante.",
+      "html": "<button class=\"ds-btn\">+ Testergebnis</button>",
+      "css": ".ds-btn{font:500 .9rem -apple-system,BlinkMacSystemFont,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;color:#ececee;border:1px solid rgba(255,255,255,.1);background:linear-gradient(180deg,rgba(255,255,255,.09) 0%,rgba(255,255,255,.025) 42%,rgba(255,255,255,0) 43%),linear-gradient(180deg,#34383d,#25282c);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -1px 0 rgba(0,0,0,.35),0 2px 6px -2px rgba(0,0,0,.6);cursor:pointer}.ds-btn:hover{border-color:rgba(255,255,255,.22)}.ds-btn:active{transform:scale(.98)}.ds-btn:focus-visible{outline:2px solid #e6e7e9;outline-offset:2px}"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Auswahl im Check-in (Ort, Readiness, Beschwerden); gewählt = Chrom.",
+      "html": "<button class=\"ds-chip ds-chip-on\" aria-pressed=\"true\">keine</button><button class=\"ds-chip\">leicht</button>",
+      "css": ".ds-chip{font:500 .88rem -apple-system,BlinkMacSystemFont,sans-serif;min-height:40px;padding:7px 12px;margin:3px 4px 3px 0;border-radius:8px;color:#ececee;border:1px solid rgba(255,255,255,.09);background:linear-gradient(180deg,#2a2d31,#212327);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -1px 0 rgba(0,0,0,.35);cursor:pointer}.ds-chip-on{font-weight:600;color:#121315;border-color:transparent;background:linear-gradient(180deg,#ffffff 0%,#e9ebee 38%,#c3c7cd 52%,#dfe2e6 78%,#f4f5f7 100%)}.ds-chip:focus-visible{outline:2px solid #e6e7e9;outline-offset:2px}"
+    },
+    {
+      "name": "Aufklapp-Karte",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Karte mit Kopfzeile als Tippfläche und Vorschauwert.",
+      "html": "<details class=\"ds-card\"><summary><strong>Körpergewicht</strong> <span class=\"ds-sub\">· 81 kg · +1 kg in 7 Tagen</span></summary><p>Inhalt</p></details>",
+      "css": ".ds-card{font:15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;color:#ececee;padding:0 16px;border-radius:14px;border:1px solid rgba(255,255,255,.07);background:linear-gradient(180deg,rgba(255,255,255,.09) 0%,rgba(255,255,255,.025) 42%,rgba(255,255,255,0) 43%),linear-gradient(180deg,#25282d,#1b1d20);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -1px 0 rgba(0,0,0,.35),0 1px 2px rgba(0,0,0,.4),0 10px 28px -8px rgba(0,0,0,.55)}.ds-card>summary{list-style:none;cursor:pointer;margin:0 -16px;padding:14px 16px;min-height:48px;border-radius:14px}.ds-card>summary:active{background:rgba(255,255,255,.07)}.ds-card>summary:focus-visible{outline:2px solid #e6e7e9}.ds-sub{color:#8f9298;font-size:.84rem}"
+    },
+    {
+      "name": "Tab-Leiste",
+      "kind": "nav",
+      "refersTo": "tab-active",
+      "description": "Schwebende Navigation unten, aktiver Tab Tiger-Rot.",
+      "html": "<nav class=\"ds-tabs\"><button class=\"ds-tab ds-tab-on\" aria-current=\"page\">Übersicht</button><button class=\"ds-tab\">Training</button><button class=\"ds-tab\">Plan</button></nav>",
+      "css": ".ds-tabs{display:flex;gap:4px;padding:4px;border-radius:16px;background:rgba(22,24,27,.66);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border:1px solid rgba(255,255,255,.1)}.ds-tab{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;color:#8f9298;font:500 .8rem -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer}.ds-tab:hover{color:#ececee}.ds-tab-on{color:#fff;background:linear-gradient(180deg,#ff5a4c 0%,#f60100 46%,#c40000 54%,#e30a02 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px -6px rgba(246,1,0,.6)}.ds-tab:focus-visible{outline:2px solid #e6e7e9;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Kabine vor dem Kickoff",
+    "overview": "AOS fühlt sich an wie die Kabine kurz vor dem Spiel: dunkel, ruhig, konzentriert. Flächen sind lackiertes Stahlgrau mit einer feinen Lichtkante oben, Bedienelemente glänzen wie Chrom, und genau ein Signal brennt rot: das Tiger-T, der aktive Tab, die eine Aktion, die jetzt zählt. Der Athlet soll beim Bedienen nicht nachdenken: Daten eintragen, loslegen.\n\nDie App läuft im Gym, auf Armlänge, zwischen zwei Sätzen. Deshalb gilt Dichte nach Wichtigkeit: die Einheit des Tages und der Countdown zum Kickoff stehen groß, alles Weitere sitzt in Karten, deren Kopfzeile den wichtigsten Wert schon zeigt. Motto im Interface: „Play hard · finish strong“.",
+    "keyCharacteristics": [
+      "Nur dunkel, Tiefe aus Flächenstufen, Lichtkanten und weichen Schatten.",
+      "Chrom (metallischer Verlauf) für Marke, Überschriften und gewählte Optionen.",
+      "Tiger-Rot ausschließlich als Signal.",
+      "Große, gut treffbare Bedienelemente (mindestens 44 px).",
+      "Systemschrift (SF Pro) für Text, SF Mono nur für Messwerte und Diagrammachsen."
+    ],
+    "rules": [
+      { "name": "The Single Signal Rule", "body": "Rot ist nur Signal: das T, der aktive Tab, eine Hauptaktion pro Ansicht, der heutige Tag. Keine roten Warnungen, keine roten Erfolge, keine roten Flächen zur Deko. Warnungen und Erfolge sprechen über Text, Gewicht und Chrom.", "section": "colors" },
+      { "name": "The Steel Not Gray Rule", "body": "Flächen sind keine flachen Grautöne, sondern Stahl mit Lichtkante (`--gloss` + Verlauf). Eine Karte ohne Lichtkante fällt aus dem System.", "section": "colors" },
+      { "name": "The Arm's Length Rule", "body": "Lesbarer Text nie unter 12 px; Werte, die zwischen Sätzen gelesen werden, mindestens 15 px. (Offen: Wochenstreifen, Datumsachsen und „Tage“ liegen noch darunter.)", "section": "typography" }
+    ],
+    "dos": [
+      "Do Rot nur für das T, den aktiven Tab, eine Hauptaktion pro Ansicht und den heutigen Tag verwenden.",
+      "Do Ansichtstitel und Marke als Chromverlauf setzen (bewusst gewählt, Prüfer-Ausnahme).",
+      "Do jede Fläche mit Lichtkante bauen (`--gloss` + `--edge`).",
+      "Do Tippflächen mindestens 44 px hoch halten, Aufklapp-Karten über die ganze Kopfzeile antippbar.",
+      "Do in Kopfzeilen Zahlen zeigen statt Mini-Diagrammen."
+    ],
+    "donts": [
+      "Don't Rot für Warnungen, Erfolge, Ränder oder Flächen einsetzen.",
+      "Don't einen hellen Modus bauen: AOS ist nur dunkel.",
+      "Don't Text unter 12 px setzen.",
+      "Don't farbige Leuchtschatten außer dem roten Glühen unter Signal-Elementen."
+    ]
+  }
+}
