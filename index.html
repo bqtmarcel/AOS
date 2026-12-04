@@ -375,7 +375,7 @@ dialog::backdrop{background:var(--scrim)}
 .fin .claw{width:96px;height:96px;stroke-width:3;color:var(--text2)}
 .fin h1{margin:0;font-size:var(--fs-3xl);font-weight:500;text-align:center}
 .fin p{margin:0;color:var(--muted);font-size:var(--fs-ctl);text-align:center}
-.fin button{margin-top:8px;min-width:160px}
+.fin>button{margin-top:8px;min-width:160px}   /* nur „Weiter“; die Knöpfe 1–10 bleiben im 5er-Raster (sonst ragen sie am iPhone über den Rand) */
 
 @media (max-width:760px){
   .top-inner{padding:8px 12px;flex-wrap:nowrap}
