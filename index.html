@@ -666,6 +666,8 @@ function migrate(d){
   L.forEach(l=>{ if(l.id==='loc-own' && l.name==='Eigenes Gym') l.name='Home Gym'; if(typeof l.text!=='string') l.text=''; if(!Array.isArray(l.days)) l.days=[]; });
   // Zeit pro Einheit legt jeder Athlet selbst fest (Onboarding/Profil). Altdaten ohne Angabe behalten die bisherige Grenze von 70 min.
   if(!(+d.profile.sessionMin>=30 && +d.profile.sessionMin<=120)) d.profile.sessionMin = 70;
+  if(d.profile.exPrefs!=null && !Array.isArray(d.profile.exPrefs)) delete d.profile.exPrefs;   // Vorlieben aus dem eigenen Trainingssystem (6.4)
+  if(d.profile.imported!=null && typeof d.profile.imported!=='object') delete d.profile.imported;
   d.blocks = Array.isArray(d.blocks) ? d.blocks : [];   // nur noch leerer Platzhalter (W3), Pläne erzeugt der Sessionplaner
   if(!d.sync) syncMigrateLegacy(d);
   cleanupLegacy(d);
@@ -1890,10 +1892,203 @@ ACT.apDay = el=>{ const d=el.dataset.v; let days=trainingDays(); days=days.inclu
   S.profile.trainingDays=DAY_KEYS.filter(k=>days.includes(k)); save(); apReplan(); render();
   if(days.length>4) toast('AOS plant höchstens 4 Einheiten – die ersten 4 Tage zählen.'); };
 
+/* ===== Eigenes Trainingssystem übernehmen (Mehrbenutzer-Spezifikation 6.4, Roadmap M4.14–M4.16) =====
+   Text oder Strong-Export einlesen (regelbasiert, ohne KI), Übungen der Übungsdatenbank zuordnen (Name + Feld `synonyme`),
+   Football-Check 0–12. Das eigene System wird zu Vorlieben im Profil (profile.exPrefs, profile.imported); AOS plant damit weiter.
+   Der Importtext selbst wird nicht gespeichert. */
+const SYS_ABBR={ kh:'kurzhantel', db:'kurzhantel', dumbbell:'kurzhantel', dumbbells:'kurzhantel', lh:'langhantel', bb:'langhantel', barbell:'langhantel',
+  kb:'kettlebell', kbs:'kettlebell', rdl:'rumaenisches kreuzheben', ohp:'overhead press', bss:'bulgarian split squat', ssb:'safety squat bar',
+  tb:'trap bar', trapbar:'trap bar', hexbar:'trap bar', cable:'kabel', machine:'maschine', sl:'single leg', ez:'', pullup:'pull up', pullups:'pull up',
+  chinup:'chin up', chinups:'chin up', pushup:'push up', pushups:'push up' };
+const SYS_STOP=new Set(['mit','der','die','das','den','am','an','im','vom','von','auf','the','with','and','und','a','of','to','zum','zur','je','pro','seite','side','each','wdh','wiederholungen','reps','rep','saetze','satz','sets','set','x','kg','lbs','rpe','min','sek','sec','s','m','yd']);
+const SYS_GEN=new Set(['press','maschin','kurzhantel','langhantel','kabel','kettlebell','single','leg','arm','curl','band','bar','raise','row','machine','stehend','sitzend']);   // allgemeine Wörter zählen nur halb
+const SYS_DAY={ mo:'MON', montag:'MON', monday:'MON', mon:'MON', di:'TUE', dienstag:'TUE', tuesday:'TUE', tue:'TUE', mi:'WED', mittwoch:'WED', wednesday:'WED', wed:'WED',
+  do:'THU', donnerstag:'THU', thursday:'THU', thu:'THU', fr:'FRI', freitag:'FRI', friday:'FRI', fri:'FRI', sa:'SAT', samstag:'SAT', saturday:'SAT', sat:'SAT', so:'SUN', sonntag:'SUN', sunday:'SUN', sun:'SUN' };
+const SYS_CRIT=[['basis','Grundübungen (Knie, Hüfte, Drücken, Ziehen)','Grundübungen für alle vier Bewegungen'],['power','Explosivkraft (Sprünge, Würfe, Umsetzen)','Sprünge, Würfe und Umsetzen'],
+  ['uni','Einbeinig / einarmig','einbeinige Übungen'],['core','Rumpf, Anti-Rotation, Tragen','Rumpf und Tragen'],['prehab','Nacken und Schulter-Prehab','Nacken- und Schulterschutz'],['dose','Umfang passend zur Zeit pro Einheit','Umfang passend zu deiner Zeit pro Einheit']];
+const SYS_LEVEL={ stark:'stark', mittel:'mittel', schwach:'schwach' };
+const SYSX={ ref:null, list:[] };
+function sysNorm(s){ s=String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,' ').trim();
+  return s.split(' ').map(t=>SYS_ABBR[t]!=null?SYS_ABBR[t]:t).join(' ').replace(/\s+/g,' ').trim(); }
+function sysTok(s){ return sysNorm(s).split(' ').filter(t=>t && !SYS_STOP.has(t) && !/^\d+$/.test(t)).map(t=>t.length>5?t.replace(/(en|n|s|e)$/,''):t); }
+function sysIdx(){ if(SYSX.ref===REF.ex) return SYSX.list; SYSX.ref=REF.ex;
+  SYSX.list=((REF.ex&&REF.ex.exercises)||[]).map(e=>({ id:e.id, names:[e.name_de].concat(e.synonyme||[]).map(n=>({ n:sysTok(n).join(' '), t:sysTok(n) })) })); return SYSX.list; }
+function sysTokEq(a,b){ return a===b || (a.length>=5 && b.length>=5 && (a.startsWith(b)||b.startsWith(a))); }
+function sysScore(tA, B){ if(!tA.length||!B.t.length) return 0; if(tA.join(' ')===B.n) return 1; let hit=0; const used=new Set();
+  tA.forEach(a=>{ const j=B.t.findIndex((b,k)=>!used.has(k)&&sysTokEq(a,b)); if(j>=0){ used.add(j); hit+=SYS_GEN.has(a)?0.5:1; } }); return 2*hit/(tA.length+B.t.length); }
+/* Zuordnung: sicher (≥ 0,8 und klarer Abstand) · unsicher (≥ 0,5, bis zu 3 Vorschläge) · nicht erkannt */
+function sysMatch(name){ const t=sysTok(name); if(!t.length) return { st:'none', alts:[] };
+  const sc=sysIdx().map(x=>({ id:x.id, s:Math.max(...x.names.map(B=>sysScore(t,B))) })).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+  const top=sc[0]; if(!top || top.s<0.5) return { st:'none', alts:[] };
+  if(top.s>=0.8 && (!sc[1] || sc[1].s<=top.s-0.1)) return { st:'ok', id:top.id, s:top.s, alts:[] };
+  return { st:'unsure', alts:sc.slice(0,3).map(x=>x.id), s:top.s }; }
+function sysNum(v){ const n=parseFloat(String(v).replace(',','.')); return isNaN(n)?null:n; }
+/* Dosierung aus einer Zeile: Sätze × Wdh, kg, RPE, % – der Rest ist der Übungsname */
+function sysDose(line){ let s=' '+line+' '; const r={};
+  const cut=m=>{ s=s.replace(m[0],' '); };
+  let m=s.match(/(\d{1,2})\s*[x×*]\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?(?:\s*(s|sek|sec|m|yd|yards?)\b)?/i);
+  if(m){ r.sets=+m[1]; r.reps=m[3]?m[2]+'–'+m[3]:m[2]; if(m[4]) r.unit=m[4].toLowerCase()[0]==='y'?'yd':m[4].toLowerCase()[0]==='m'?'m':'s'; cut(m); }
+  else if((m=s.match(/(\d{1,2})\s*(?:sätze|saetze|sets?|serien|runden|rounds)\b\s*(?:à|a|x|zu|mit|of|je)?\s*(\d{1,3})?(?:\s*[-–]\s*(\d{1,3}))?/i))){ r.sets=+m[1]; if(m[2]) r.reps=m[3]?m[2]+'–'+m[3]:m[2]; cut(m); }
+  else if((m=s.match(/\b5\s*\/\s*3\s*\/\s*1\b/))){ r.sets=3; r.reps='5/3/1'; cut(m); }
+  if((m=s.match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:kg|kilo)\b/i))){ r.kg=sysNum(m[1]); cut(m); }
+  else if((m=s.match(/(\d{1,3}(?:[.,]\d)?)\s*(?:lbs?|pfund)\b/i))){ r.kg=Math.round(sysNum(m[1])*0.4536*2)/2; cut(m); }
+  if((m=s.match(/(?:rpe\s*|@\s*)(\d{1,2}(?:[.,]5)?)(?![\d.,]*\s*(?:%|kg|lbs?))/i))){ const v=sysNum(m[1]); if(v>=5&&v<=10) r.rpe=v; cut(m); }
+  if((m=s.match(/(\d{2,3})\s*%/))){ r.pct=+m[1]; cut(m); }
+  s=s.replace(/\b\d+\s*(?:sek|sec|s|min)\.?\s*pause\b|\bpause\s*\d+\s*(?:sek|sec|s|min)?\b/ig,' ').replace(/\/\s*(?:s|seite|side)\b/ig,' ');
+  r.name=s.replace(/^\s*(?:[-*•·–]|\d+[.)]|[a-h]\d?[.)])\s+/i,'').replace(/\s+/g,' ').trim();
+  r.has=r.sets!=null||r.kg!=null||r.rpe!=null||r.pct!=null; return r; }
+function sysSplitOf(txt){ const n=' '+sysNorm(txt)+' ';
+  return { u:/ (upper|ober|oberkoerper|oberkorper|oberkoerp) /.test(n)||/oberkoerper/.test(n), l:/ (lower|unter|unterkoerper|beine|legs|leg) /.test(n)||/unterkoerper/.test(n),
+    push:/ push /.test(n), pull:/ pull /.test(n), full:/ganzkoerper|full ?body|total ?body/.test(n) }; }
+const SYS_IGNORE=/^(aufwaermen|aufwarmen|warm ?up|warmup|cool ?down|cooldown|dehnen|stretching|mobility|mobilitaet|pause|rest|notiz|hinweis|ruhetag|off|rest day)\b/;
+/* Text einlesen (auch aus Excel/Numbers kopierte Tabellen mit Tabulator) */
+function sysParseText(text){ const R={ source:'text', items:[], unknown:[], sess:[], days:[], perWeek:null };
+  let cur=null; let cols=null;
+  String(text||'').split(/\r?\n/).forEach(raw=>{ let line=raw.replace(/\u00a0/g,' ').trim(); if(!line) return;
+    if(line.includes('\t')){ const c=line.split('\t').map(x=>x.trim());
+      const hn=c.map(x=>sysNorm(x));
+      if(hn.some(x=>/^(uebung|ubung|exercise|name)/.test(x)) && hn.some(x=>/^(saetze|satze|sets?|wdh|reps?|wiederholungen)/.test(x))){
+        const f=re=>hn.findIndex(x=>re.test(x)); cols={ n:f(/^(uebung|ubung|exercise|name)/), s:f(/^(saetze|satze|sets?)/), r:f(/^(wdh|reps?|wiederholungen)/), k:f(/^(kg|gewicht|weight|last)/), p:f(/^rpe/) }; return; }
+      if(cols && c[cols.n]) line=[c[cols.n], (cols.s>=0&&c[cols.s]?c[cols.s]+(cols.r>=0&&c[cols.r]?'x'+c[cols.r]:' sets'):''), (cols.k>=0&&c[cols.k]?c[cols.k]+' kg':''), (cols.p>=0&&c[cols.p]?'RPE '+c[cols.p]:'')].join(' ');
+      else { const nums=c.slice(1).filter(x=>x!==''); line=(nums.length>=2 && nums.every(x=>/^\d+([.,]\d+)?$/.test(x))) ? c[0]+' '+nums[0]+'x'+nums[1]+(nums[2]?' '+nums[2]+' kg':'') : c.filter(Boolean).join(' '); } }
+    const d=sysDose(line); const n=sysNorm(d.name); if(!n) return;
+    const first=n.split(' ')[0]; const sp=sysSplitOf(n);
+    const header=!d.has && (/[:]\s*$/.test(line) || /^#/.test(line) || (SYS_DAY[first] && n.split(' ').length<=6) || /^(tag|day|einheit|workout|training|session|woche|week|block)\s*[0-9a-h]?\b/.test(n)
+      || ((sp.u||sp.l||sp.push||sp.pull||sp.full) && n.split(' ').length<=4 && sysMatch(d.name).st!=='ok'));
+    if(header){ if(/^(woche|week|block)\b/.test(n)) return;
+      cur={ name:d.name.replace(/[:#]+/g,'').trim(), day:SYS_DAY[first]||null, items:0 }; R.sess.push(cur); return; }
+    if(SYS_IGNORE.test(n)) return;
+    const m=sysMatch(d.name);
+    if(m.st==='none'){ R.unknown.push(line); return; }
+    R.items.push({ raw:d.name, sets:d.sets, reps:d.reps, unit:d.unit, kg:d.kg, rpe:d.rpe, pct:d.pct, st:m.st, id:m.id||null, alts:m.alts, pick:null, sess:cur?R.sess.indexOf(cur):-1 });
+    if(cur) cur.items++; });
+  R.sess=R.sess.filter(x=>x.items>0); const days=[...new Set(R.sess.map(x=>x.day).filter(Boolean))];
+  R.days=DAY_KEYS.filter(k=>days.includes(k)); R.perWeek=R.sess.length||null; return R; }
+/* Strong-Export (.csv): letzte 8 Wochen, je Übung der beste Satz (geschätztes 1RM) */
+function sysIsStrong(text){ const h=String(text||'').split(/\r?\n/)[0].toLowerCase(); return h.includes('exercise name') && h.includes('set order'); }
+function sysParseStrong(text){ const lines=String(text||'').split(/\r?\n/).filter(l=>l.trim()); const head=lines[0];
+  const sep=head.split(';').length>head.split(',').length?';':',';
+  const parse=l=>{ const out=[]; let cur='', q=false; for(let i=0;i<l.length;i++){ const c=l[i];
+      if(q){ if(c==='"'){ if(l[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=c; }
+      else if(c==='"') q=true; else if(c===sep){ out.push(cur); cur=''; } else cur+=c; } out.push(cur); return out.map(x=>x.trim()); };
+  const H=parse(head).map(x=>x.toLowerCase()); const ix=n=>H.findIndex(x=>x===n||x.startsWith(n));
+  const iD=ix('date'), iW=ix('workout name'), iE=ix('exercise name'), iKg=ix('weight'), iR=ix('reps'), iP=ix('rpe'), iU=ix('weight unit');
+  const lbsHead=iKg>=0 && /lb/.test(H[iKg]);
+  const rows=lines.slice(1).map(parse).filter(c=>c[iE] && c[iD]).map(c=>{ let kg=sysNum(c[iKg]); const lbs=lbsHead || (iU>=0 && /lb/i.test(c[iU]||''));
+    if(kg!=null && lbs) kg=Math.round(kg*0.4536*2)/2; return { date:String(c[iD]).slice(0,10), dt:c[iD], w:c[iW]||'', ex:c[iE], kg, reps:sysNum(c[iR]), rpe:iP>=0?sysNum(c[iP]):null }; })
+    .filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.date));
+  const R={ source:'strong', items:[], unknown:[], sess:[], days:[], perWeek:null };
+  if(!rows.length) return R;
+  const maxD=rows.map(r=>r.date).sort().slice(-1)[0]; const from=addDays(maxD,-55); const rec=rows.filter(r=>r.date>=from);
+  const sessIds=[...new Set(rec.map(r=>r.dt))]; const span=Math.max(1, Math.round((daysBetween(rec.map(r=>r.date).sort()[0], maxD)+1)/7));
+  R.perWeek=Math.max(1, Math.min(7, Math.round(sessIds.length/span)));
+  const wdc={}; sessIds.forEach(dt=>{ const k=DAY_KEYS[(weekdayOf(String(dt).slice(0,10))+6)%7]; wdc[k]=(wdc[k]||0)+1; });
+  if(R.perWeek>=2 && R.perWeek<=4) R.days=DAY_KEYS.filter(k=>Object.entries(wdc).sort((a,b)=>b[1]-a[1]).slice(0,R.perWeek).map(x=>x[0]).includes(k));
+  R.sess=[...new Set(rec.map(r=>r.w).filter(Boolean))].map(n=>({ name:n, day:null, items:1 }));
+  const by={}; rec.forEach(r=>{ (by[r.ex]=by[r.ex]||[]).push(r); });
+  Object.entries(by).sort((a,b)=>b[1].length-a[1].length).forEach(([name,L])=>{ const m=sysMatch(name);
+    if(m.st==='none'){ R.unknown.push(name); return; }
+    const per=new Set(L.map(r=>r.dt)).size; const best=L.filter(r=>r.kg!=null&&r.reps).reduce((a,r)=>(!a||r.kg*(1+r.reps/30)>a.kg*(1+a.reps/30))?r:a, null);
+    R.items.push({ raw:name, sets:Math.max(1,Math.round(L.length/per)), reps:best?String(best.reps):null, kg:best?best.kg:null, rpe:best&&best.rpe>=5?best.rpe:null, st:m.st, id:m.id||null, alts:m.alts, pick:null, sess:-1, count:per }); });
+  return R; }
+function sysRead(text){ return sysIsStrong(text) ? sysParseStrong(text) : sysParseText(text); }
+function sysItemId(x){ return x.pick ? (x.pick==='ignore'?null:x.pick) : (x.st==='ok'?x.id:null); }
+function sysIds(R){ const c={}, o=[]; R.items.forEach(x=>{ const id=sysItemId(x); if(!id||!REF.exMap[id]) return; if(!(id in c)){ c[id]=0; o.push(id); } c[id]+=x.count||1; });
+  return o.sort((a,b)=>c[b]-c[a] || o.indexOf(a)-o.indexOf(b)); }
+function sysSplit(R){ const f={u:0,l:0,push:0,pull:0,full:0}; R.sess.forEach(s=>{ const x=sysSplitOf(s.name); Object.keys(f).forEach(k=>{ if(x[k]) f[k]++; }); });
+  if(f.push && f.pull) return 'Push/Pull/Beine'; if(f.u && f.l) return 'Ober-/Unterkörper'; if(f.full) return 'Ganzkörper';
+  const S2=R.sess.map((s,i)=>R.items.filter(x=>x.sess===i).map(sysItemId).filter(Boolean).map(id=>REF.exMap[id])).filter(a=>a.length);
+  if(S2.length>=2){ const lowP=['squat','hinge','lunge','knee_flexion'], upP=['horizontal_push','vertical_push','incline_push','angled_push','vertical_pull','horizontal_pull'];
+    const both=S2.filter(a=>a.some(e=>lowP.includes(e.pattern)) && a.some(e=>upP.includes(e.pattern))).length;
+    return both>=S2.length/2 ? 'Ganzkörper' : 'Ober-/Unterkörper'; }
+  return ''; }
+/* Football-Check: 6 Kriterien je 0–2 Punkte */
+function sysCheck(R, min){ const E=sysIds(R).map(id=>REF.exMap[id]); const P=new Set(E.map(e=>e.pattern)); const has=a=>a.some(x=>P.has(x));
+  const cnt=f=>E.filter(f).length; const lvl=(n,two,one)=>n>=two?2:n>=one?1:0;
+  const basis=[['squat','lunge'],['hinge'],['horizontal_push','vertical_push','incline_push','angled_push','vertical_push_down'],['vertical_pull','horizontal_pull']].filter(has).length;
+  const neck=P.has('neck'), sh=has(['scapular','shoulder_rotation']), other=cnt(e=>['adductor','ankle','hip_flexion'].includes(e.pattern)||e.id==='nordic_hamstring');
+  // Dauer je Einheit grob schätzen: 10 min Aufwärmen + Sätze × (Haupt/Power 3,2 min, sonst 2,3 min)
+  const nS=Math.max(1, R.sess.filter(s=>s.items).length || R.perWeek || 3);
+  const tot=R.items.filter(x=>sysItemId(x)).reduce((a,x)=>{ const e=REF.exMap[sysItemId(x)]; return a+(x.sets||3)*((e.role==='main'||e.role==='power')?3.2:2.3); },0);
+  const per=(R.source==='strong' ? tot : tot/nS)+10; const lim=min||sessionMax();
+  const dose=!R.items.some(x=>x.sets) && R.source!=='strong' ? 1 : (per<=lim*1.15 && per>=lim*0.4) ? 2 : per<=lim*1.4 ? 1 : 0;
+  const v={ basis:basis>=4?2:basis>=2?1:0, power:lvl(cnt(e=>e.role==='power'||['jump','jump_loaded','throw','olympic'].includes(e.pattern)),2,1),
+    uni:lvl(cnt(e=>e.unilateral||e.pattern==='lunge'),2,1), core:lvl(cnt(e=>['anti_extension','anti_lateral','anti_rotation','rotation','carry'].includes(e.pattern)),2,1),
+    prehab:(neck&&sh)?2:(neck||sh||other>=2)?1:0, dose };
+  const score=Object.values(v).reduce((a,b)=>a+b,0);
+  return { crit:v, score, level:score>=9?'stark':score>=5?'mittel':'schwach', per:Math.round(per), lim }; }
+/* Vorlieben: stark → alle passenden Übungen, mittel → nur Hauptübungen, schwach → keine */
+function sysPrefs(R, level){ if(level==='schwach') return []; return sysIds(R).filter(id=>{ const e=REF.exMap[id]; return e && e.role!=='field' && e.role!=='conditioning' && (level==='stark' || e.role==='main'); }); }
+/* Startgewichte für das Onboarding (Kniebeuge, Bank, Trap Bar) */
+const SYS_LIFT={ sq:['high_bar_squat'], bp:['bench_press'], dl:['trap_bar_deadlift'] };
+function sysLift(R, k){ const L=R.items.filter(x=>SYS_LIFT[k].includes(sysItemId(x)) && x.kg>0 && +String(x.reps||'').split(/[–\/]/)[0]>=1 && +String(x.reps||'').split(/[–\/]/)[0]<=12);
+  return L.reduce((a,x)=>{ const r=+String(x.reps).split(/[–\/]/)[0]; return (!a || x.kg*(1+r/30)>a.kg*(1+a.r/30)) ? { kg:x.kg, r, rpe:x.rpe||'' } : a; }, null); }
+function sysPrefill(d){ const R=ui.sys&&ui.sys.res; if(!R) return; if(R.days.length>=2 && R.days.length<=4) d.days=R.days.slice();
+  Object.keys(SYS_LIFT).forEach(k=>{ const w=d.wl[k]||{}; if(w.kg||w.r) return; const v=sysLift(R,k); if(v) d.wl[k]={ kg:fmtNum(v.kg), r:String(v.r), rpe:v.rpe?fmtNum(v.rpe):'' }; });
+  if(R.days.length>=2) d.sysDays=true; }
+function sysApply(R, min){ const C=sysCheck(R, min); const p=S.profile;
+  p.exPrefs=sysPrefs(R, C.level);
+  p.imported={ at:todayISO(), source:R.source, score:C.score, level:C.level, crit:C.crit, n:sysIds(R).length, split:sysSplit(R), days:R.days.slice() };
+  return C; }
+/* Anzeige (Onboarding und Profil) */
+function sysUI(ctx){ const U=ui.sys||(ui.sys={ text:'', res:null }); let h='';
+  if(!U.res){ h+='<p class="small muted">Optional. Füge deinen bisherigen Plan als Text ein – je Übung eine Zeile, Trainingstage als Überschrift (z. B. „Montag – Unterkörper“, dann „Kniebeuge 4x5 100 kg“). Oder lade einen Export aus Strong (.csv) bzw. eine Textdatei hoch. AOS übernimmt, was zu Football passt, und plant damit weiter.</p>'+
+      '<label for="sys-text">Dein Trainingsplan</label><textarea id="sys-text" rows="8" placeholder="Montag – Unterkörper&#10;Kniebeuge 4x5 100 kg&#10;RDL 3x8&#10;Box Jump 4x3&#10;&#10;Dienstag – Oberkörper&#10;Bankdrücken 4x5 80 kg&#10;Klimmzüge 4x6">'+esc(U.text||'')+'</textarea>'+
+      '<div class="row"><button data-act="sysRead">Einlesen</button><label class="btn" for="sys-file" style="display:inline-flex;align-items:center;margin:0">Datei wählen …</label><input id="sys-file" type="file" accept=".txt,.csv,text/plain,text/csv" class="sr-only" data-chg="sysFile"></div>'+
+      '<p class="small muted">PDFs und Fotos kann AOS nicht lesen. Der Text wird nicht gespeichert, nur das Ergebnis.</p>';
+    if(ctx==='ob') h+='<p class="small muted">Kein eigenes System? Einfach weiter.</p>';
+    return h; }
+  const R=U.res; const C=sysCheck(R, ctx==='ob'&&ui.ob?ui.ob.d.min:null); const ids=sysIds(R); const prefs=sysPrefs(R, C.level); const nm=id=>(REF.exMap[id]||{}).name_de||id;
+  h+='<p><strong>Football-Check: '+C.score+' / 12 · '+esc(SYS_LEVEL[C.level])+'</strong></p><table><tbody>'+SYS_CRIT.map(([k,n])=>'<tr><td>'+esc(n)+'</td><td>'+['–','◐','✓'][C.crit[k]]+'</td></tr>').join('')+'</tbody></table>';
+  h+='<p class="small">'+(C.level==='stark'?'Starkes System: AOS übernimmt deine Übungen überall, wo sie zu deiner Position und Phase passen.'
+      : C.level==='mittel'?'Solides System: AOS übernimmt deine Hauptübungen und ergänzt den Rest.'
+      : 'Wenig Football-Bezug: AOS übernimmt deine Gewichte als Startwerte und plant die Übungen selbst.')+'</p>';
+  const take=[]; if(prefs.length) take.push('Lieblingsübungen: '+prefs.slice(0,8).map(nm).join(', ')+(prefs.length>8?' u. a.':''));
+  const sp=sysSplit(R); if(sp) take.push('Aufteilung erkannt: '+sp+(sp==='Push/Pull/Beine'?' (AOS plant Ober-/Unterkörper bzw. Ganzkörper, je nach Tagen)':''));
+  if(R.days.length) take.push('Trainingstage: '+R.days.map(k=>WD[(DAY_KEYS.indexOf(k)+1)%7]).join(', ')); else if(R.perWeek) take.push(R.perWeek+' Einheiten pro Woche');
+  const lifts=Object.keys(SYS_LIFT).map(k=>{ const v=sysLift(R,k); return v?nm(SYS_LIFT[k][0])+' '+fmtNum(v.kg)+' kg × '+v.r:''; }).filter(Boolean);
+  if(lifts.length) take.push('Startgewichte: '+lifts.join(' · '));
+  if(take.length) h+='<p class="small"><strong>Das übernimmt AOS</strong></p><ul class="small">'+take.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
+  const add=SYS_CRIT.filter(([k])=>C.crit[k]<2).map(x=>x[2]); if(add.length) h+='<p class="small"><strong>Das ergänzt AOS</strong></p><p class="small">'+esc(add.join(' · '))+'</p>';
+  const uns=R.items.map((x,i)=>[x,i]).filter(([x])=>x.st==='unsure');
+  if(uns.length) h+='<p class="small"><strong>Bitte kurz zuordnen</strong></p>'+uns.map(([x,i])=>'<p class="small" style="margin:8px 0 2px">„'+esc(x.raw)+'“</p><div>'+x.alts.map(id=>'<button class="chip" data-act="sysPick" data-i="'+i+'" data-v="'+esc(id)+'" aria-pressed="'+(x.pick===id)+'">'+esc(nm(id))+'</button>').join('')+
+    '<button class="chip" data-act="sysPick" data-i="'+i+'" data-v="ignore" aria-pressed="'+(x.pick==='ignore')+'">ignorieren</button></div>').join('');
+  h+='<p class="small muted">'+ids.length+' Übungen erkannt'+(R.unknown.length?' · '+R.unknown.length+(R.unknown.length===1?' Zeile':' Zeilen')+' nicht erkannt':'')+'.</p>';
+  if(R.unknown.length) h+='<details class="small"><summary>Nicht erkannt</summary><ul>'+R.unknown.slice(0,40).map(l=>'<li>'+esc(l)+'</li>').join('')+'</ul></details>';
+  h+='<div class="row" style="margin-top:8px">'+(ctx==='prof'?'<button class="primary" data-act="sysSave">Übernehmen</button>':'')+'<button data-act="sysReset">Anderen Plan einlesen</button></div>';
+  if(ctx==='ob') h+='<p class="small muted">Mit „Weiter“ übernimmt AOS das Ergebnis. Trainingstage und Startgewichte siehst du in den nächsten Schritten und kannst sie ändern.</p>';
+  else h+='<p class="small muted">Wirkt in der Planung nach Positionsgruppe ab dem nächsten neu geplanten Block.</p>';
+  return h; }
+function sysProfile(){ const I=S.profile.imported; let h='';
+  if(I && !(ui.sys&&ui.sys.open)){ const nm=id=>(REF.exMap&&REF.exMap[id]||{}).name_de||id; const P=S.profile.exPrefs||[];
+    h+='<p class="small">Übernommen am '+fmtDate(I.at)+' ('+(I.source==='strong'?'Strong-Export':'Text')+') · Football-Check '+I.score+' / 12 · '+esc(SYS_LEVEL[I.level]||'')+'</p>'+
+      (P.length?'<p class="small muted">Vorlieben: '+esc(P.slice(0,10).map(nm).join(', '))+'</p>':'<p class="small muted">Keine Übungsvorlieben übernommen (nur Startwerte).</p>')+
+      (S.profile.planEngine!=='gruppen'?'<p class="small muted">Wirkt erst in der Planung nach Positionsgruppe.</p>':'')+
+      '<div class="row"><button data-act="sysOpen">Neu einlesen</button><button class="danger" data-act="sysDel">Entfernen</button></div>';
+    return h; }
+  return sysUI('prof'); }
+function sysCtx(){ return ui.ob ? 'ob' : 'prof'; }
+ACT.sysRead = ()=>{ if(!REF.ex){ toast('Die Übungsdatenbank lädt noch – bitte gleich nochmal.'); return; }
+  const t=val('sys-text'); if(!t.trim()){ toast('Bitte zuerst deinen Plan einfügen oder eine Datei wählen.'); return; }
+  const U=ui.sys||(ui.sys={}); U.text=t; U.open=true; U.res=sysRead(t);
+  if(!sysIds(U.res).length && !U.res.items.length){ U.res=null; toast('Keine Übung erkannt. Bitte je Übung eine Zeile, z. B. „Kniebeuge 4x5 100 kg“.'); }
+  render(); };
+CHG.sysFile = el=>{ const f=el.files&&el.files[0]; if(!f) return; if(f.size>2e6){ toast('Datei zu groß (max. 2 MB).'); return; }
+  const r=new FileReader(); r.onload=()=>{ const t=String(r.result||''); const U=ui.sys||(ui.sys={}); U.text=sysIsStrong(t)?'':t.slice(0,20000); U.open=true;
+    if(!REF.ex){ toast('Die Übungsdatenbank lädt noch – bitte gleich nochmal.'); return; }
+    U.res=sysRead(t); if(!U.res.items.length){ U.res=null; toast('Keine Übung erkannt.'); } render(); }; r.readAsText(f); };
+ACT.sysPick = el=>{ const R=ui.sys&&ui.sys.res; if(!R) return; const x=R.items[+el.dataset.i]; if(!x) return; x.pick=x.pick===el.dataset.v?null:el.dataset.v; render(); };
+ACT.sysReset = ()=>{ ui.sys={ text:(ui.sys&&ui.sys.text)||'', res:null, open:true }; render(); };
+ACT.sysOpen = ()=>{ ui.sys={ text:'', res:null, open:true }; render(); };
+ACT.sysSave = ()=>{ const R=ui.sys&&ui.sys.res; if(!R) return; const C=sysApply(R); ui.sys=null; save(); apReplan(); render();
+  toast('Übernommen – Football-Check '+C.score+' / 12'); };
+ACT.sysDel = ()=>{ confirmDlg('Eigenes System entfernen','AOS plant dann wieder ohne deine Übungsvorlieben.','Entfernen', ()=>{ delete S.profile.exPrefs; delete S.profile.imported; save(); apReplan(); render(); }, true); };
+
 /* ===== Onboarding für neue Athleten (Mehrbenutzer-Spezifikation 6) =====
    Einmalig beim ersten Login, ca. 5 Minuten. Danach plant AOS sofort. Alles bleibt im Profil änderbar.
    Erscheint nur für angemeldete Athleten ohne Position und ohne abgeschlossenes Onboarding (Bestand gilt als eingerichtet). */
-const OB_STEPS=['Willkommen','Position','Körperdaten','Erfahrung','Trainingsstand','Trainingsort','Trainingstage','Einschränkungen','Fertig'];
+const OB_SYS=4;   // Schritt „Eigenes System“ (6.4)
+const OB_STEPS=['Willkommen','Position','Körperdaten','Erfahrung','Eigenes System','Trainingsstand','Trainingsort','Trainingstage','Einschränkungen','Fertig'];
 const OB_LOC=[['public','Public Gym','Fitnessstudio mit üblicher Ausstattung'],['verein','Vereinskraftraum','Kraftraum der Red Tigers'],['home','Home Gym','eigene Geräte zuhause'],['minimal','Minimal','nur Kurzhanteln, Kettlebells, Bänder']];
 const OB_PAIN=[['knie','Knie'],['huefte','Hüfte'],['ruecken','Rücken'],['schulter','Schulter']];
 const OB_LIFTS=[['sq','Kniebeuge','High-Bar Squat'],['bp','Bankdrücken','Bankdrücken'],['dl','Trap-Bar-Kreuzheben','Trap-Bar-Kreuzheben']];
@@ -1903,7 +2098,7 @@ function obNeeded(){ if(typeof S==='undefined'||!S||!S.profile||ui.obSkip) retur
   const r=sbRoles(); if(TEAM.loaded && r.length && !r.includes('athlete')) return false;   // reine Coach-Konten trainieren nicht
   return true; }
 function obActive(){ if(ui.ob && !ui.ob.manual && !obNeeded()) ui.ob=null; return !!(ui.ob || obNeeded()); }
-function obState(){ if(!ui.ob){ const p=S.profile;
+function obState(){ if(!ui.ob){ const p=S.profile; ui.sys=null;
     ui.ob={ step:0, d:{ main:'', sec:'', share:30, h:p.heightCm||'', kg:'', by:p.birthYear||'', sex:p.sex||'', exp:'fortgeschritten', clean:null, w8:'', last:'', lifts:'', wl:{},
       loc:'public', locText:'', days:['MON','TUE','THU','FRI'], min:60, inj:[], pain:[], wg:'halten', ext:false } }; }
   return ui.ob; }
@@ -1923,25 +2118,26 @@ function viewOnboarding(){ const O=obState(), d=O.d, st=O.step; const dn={MON:'M
   if(st===3) b='<label>Trainingserfahrung im Krafttraining</label>'+obChips('obSet',[['exp:einsteiger','Einsteiger (< 1 Jahr)'],['exp:fortgeschritten','Fortgeschritten (1–3 Jahre)'],['exp:erfahren','Erfahren (> 3 Jahre)']],v=>v==='exp:'+d.exp)+
       '<label>Umsetzen (Power Clean) technisch sicher?</label>'+obChips('obSet',[['clean:1','Ja'],['clean:0','Nein / weiß nicht']],v=>d.clean!=null && v==='clean:'+(d.clean?1:0))+
       '<p class="small muted">Ohne sichere Technik plant AOS statt Umsetzen Trap-Bar-Sprünge, Speed Pulls oder KB Swings.</p>';
-  if(st===4){ b='<label>In wie vielen der letzten 8 Wochen hattest du mindestens 2 Krafteinheiten?</label>'+obChips('obSet',[['w8:0-2','0–2'],['w8:3-5','3–5'],['w8:6-8','6–8']],v=>v==='w8:'+d.w8)+
+  if(st===OB_SYS) b='<p>Du hast schon ein eigenes Trainingssystem mit Football-Bezug? Dann musst du nicht komplett umsteigen.</p>'+sysUI('ob');
+  if(st===5){ b='<label>In wie vielen der letzten 8 Wochen hattest du mindestens 2 Krafteinheiten?</label>'+obChips('obSet',[['w8:0-2','0–2'],['w8:3-5','3–5'],['w8:6-8','6–8']],v=>v==='w8:'+d.w8)+
       '<label>Wann war deine letzte Krafteinheit?</label>'+obChips('obSet',[['last:kurz','diese oder letzte Woche'],['last:mittel','vor 2–4 Wochen'],['last:lang','länger her']],v=>v==='last:'+d.last)+
       '<label>Waren Kniebeuge, Bankdrücken und Kreuzheben (oder Trap Bar) regelmäßig dabei?</label>'+obChips('obSet',[['lifts:ja','ja'],['lifts:teilweise','teilweise'],['lifts:nein','nein']],v=>v==='lifts:'+d.lifts)+
       '<label>Optional: deine Arbeitsgewichte der letzten 4 Wochen</label><p class="small muted">Gewicht × Wiederholungen und ungefähr, wie schwer es war (RPE 1–10). Leer lassen ist in Ordnung – dann tastet sich AOS in den ersten Einheiten heran.</p>'+
       OB_LIFTS.map(([k,n])=>{ const w=d.wl[k]||{}; return '<p class="small" style="margin:8px 0 0">'+n+'</p><div class="fields" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+inp('ob-'+k+'-kg','kg',w.kg||'','inputmode="decimal"')+inp('ob-'+k+'-r','Wdh',w.r||'','inputmode="numeric"')+inp('ob-'+k+'-rpe','RPE',w.rpe||'','inputmode="decimal" placeholder="z. B. 8"')+'</div>'; }).join(''); }
-  if(st===5){ b='<label>Wo trainierst du hauptsächlich?</label>'+OB_LOC.map(([k,n,t])=>'<button class="chip" data-act="obSet" data-v="loc:'+k+'" aria-pressed="'+(d.loc===k)+'">'+esc(n)+'</button>').join('')+
+  if(st===6){ b='<label>Wo trainierst du hauptsächlich?</label>'+OB_LOC.map(([k,n,t])=>'<button class="chip" data-act="obSet" data-v="loc:'+k+'" aria-pressed="'+(d.loc===k)+'">'+esc(n)+'</button>').join('')+
       '<p class="small muted">'+esc((OB_LOC.find(x=>x[0]===d.loc)||['','',''])[2])+'</p>';
     if(d.loc==='home'||d.loc==='minimal') b+='<label for="ob-loctext">Vorhandene Geräte</label><textarea id="ob-loctext" rows="3" placeholder="z. B. Langhantel, Rack, Kurzhanteln, Bank, Klimmzugstange">'+esc(d.locText||(d.loc==='minimal'?'Kurzhanteln, Kettlebells, Widerstandsbänder, Klimmzugstange':''))+'</textarea><p class="small muted">AOS plant nur Übungen mit diesen Geräten. „kein …“ schließt etwas aus, z. B. „keine Sprünge“.</p>';
     else b+='<p class="small muted">AOS nimmt die übliche Ausstattung an. Einzelne Geräte kannst du später im Profil unter Trainingsorte ändern.</p>'; }
-  if(st===6) b='<label>An welchen Tagen machst du Krafttraining?</label><div class="chips7">'+DAY_KEYS.map(k=>'<button class="chip" data-act="obDay" data-v="'+k+'" aria-pressed="'+d.days.includes(k)+'">'+dn[k]+'</button>').join('')+'</div>'+
-      '<p class="small muted">2–4 Tage. Bei weniger Tagen verteilt AOS den Wochenumfang auf diese Tage.</p>'+
+  if(st===7) b='<label>An welchen Tagen machst du Krafttraining?</label><div class="chips7">'+DAY_KEYS.map(k=>'<button class="chip" data-act="obDay" data-v="'+k+'" aria-pressed="'+d.days.includes(k)+'">'+dn[k]+'</button>').join('')+'</div>'+
+      '<p class="small muted">2–4 Tage. Bei weniger Tagen verteilt AOS den Wochenumfang auf diese Tage.'+(d.sysDays?' Vorausgewählt aus deinem eigenen Plan.':'')+'</p>'+
       '<label>Zeit pro Einheit (inkl. Aufwärmen)</label>'+obChips('obSet',SESSION_CHOICES.map(m=>['min:'+m,m+' min']),v=>v==='min:'+d.min)+
       '<p class="small muted">Deine Obergrenze: AOS plant keine Einheit länger und kürzt lieber clever. Später im Profil änderbar.</p>';
-  if(st===7) b='<label>Verletzungen der letzten 12 Monate</label>'+obChips('obInj',Object.entries(INJ_NAME),v=>d.inj.includes(v))+
+  if(st===8) b='<label>Verletzungen der letzten 12 Monate</label>'+obChips('obInj',Object.entries(INJ_NAME),v=>d.inj.includes(v))+
       '<label>Aktuelle Beschwerden</label>'+obChips('obPain',OB_PAIN,v=>d.pain.includes(v))+
       '<p class="small muted">AOS plant dafür Schutzübungen ein und lässt riskante Übungen weg. AOS stellt keine Diagnose – bei anhaltenden Beschwerden bitte ärztlich abklären.</p>'+
       '<label>Dein Körpergewicht soll …</label>'+obChips('obSet',[['wg:aufbauen','aufbauen'],['wg:halten','halten'],['wg:reduzieren','reduzieren']],v=>v==='wg:'+d.wg)+
       '<label>Körperlich harter Beruf oder Schichtarbeit?</label>'+obChips('obSet',[['ext:1','ja'],['ext:0','nein']],v=>v==='ext:'+(d.ext?1:0));
-  if(st===8){ const s=entryStage(d, d.exp, d.pain.length>0); const st0=obStart();
+  if(st===9){ const s=entryStage(d, d.exp, d.pain.length>0); const st0=obStart();
     b='<p><strong>'+esc(ENTRY_NAME[s])+'</strong></p><p>'+(s===3?'Du steigst ab '+fmtDate(st0)+' direkt in die laufende Phase des Teams ein. In der ersten Woche tastet sich AOS bei den schweren Sätzen an deine Gewichte heran.'
         : s===2?'Ab '+fmtDate(st0)+' trainierst du eine Woche mit etwas weniger Umfang und moderater Intensität. Danach bist du in derselben Phase und Woche wie das Team.'
         : 'Ab '+fmtDate(st0)+' trainierst du zwei Wochen zum Eingewöhnen: weniger Umfang, leichtere Gewichte, Technik zuerst. Danach bist du in derselben Phase und Woche wie das Team.')+'</p>'+
@@ -1955,20 +2151,22 @@ function viewOnboarding(){ const O=obState(), d=O.d, st=O.step; const dn={MON:'M
 function obStart(){ const t=todayISO(); const wd=weekdayOf(t); return (wd===0||wd===6) ? addDays(mondayOf(t),7) : mondayOf(t); }
 function obCollect(){ const O=ui.ob; if(!O) return; const d=O.d; const g=id=>document.getElementById(id)?val(id):null;
   if(O.step===2){ if(g('ob-h')!==null) d.h=g('ob-h'); if(g('ob-kg')!==null) d.kg=g('ob-kg'); if(g('ob-by')!==null) d.by=g('ob-by'); }
-  if(O.step===4) OB_LIFTS.forEach(([k])=>{ if(g('ob-'+k+'-kg')!==null) d.wl[k]={ kg:g('ob-'+k+'-kg'), r:g('ob-'+k+'-r'), rpe:g('ob-'+k+'-rpe') }; });
-  if(O.step===5 && g('ob-loctext')!==null) d.locText=g('ob-loctext'); }
+  if(O.step===5) OB_LIFTS.forEach(([k])=>{ if(g('ob-'+k+'-kg')!==null) d.wl[k]={ kg:g('ob-'+k+'-kg'), r:g('ob-'+k+'-r'), rpe:g('ob-'+k+'-rpe') }; });
+  if(O.step===6 && g('ob-loctext')!==null) d.locText=g('ob-loctext'); }
 function obCheck(){ const d=ui.ob.d, st=ui.ob.step;
   if(st===1 && !d.main) return 'Bitte eine Hauptposition wählen.';
   if(st===2){ const h=num(d.h), kg=num(d.kg), by=num(d.by), y=new Date().getFullYear();
     if(h==null||h<140||h>230) return 'Bitte die Größe in cm eingeben.'; if(kg==null||kg<40||kg>250) return 'Bitte das Körpergewicht in kg eingeben.';
     if(by==null||by<y-70||by>y-12) return 'Bitte das Geburtsjahr eingeben.'; }
   if(st===3 && d.clean==null) return 'Bitte angeben, ob du das Umsetzen technisch sicher beherrschst.';
-  if(st===4){ if(!d.w8||!d.last||!d.lifts) return 'Bitte die drei Fragen beantworten.';
+  if(st===5){ if(!d.w8||!d.last||!d.lifts) return 'Bitte die drei Fragen beantworten.';
     for(const [k,n] of OB_LIFTS){ const w=d.wl[k]||{}; const kg=num(w.kg), r=num(w.r), rpe=num(w.rpe);
       if(w.kg||w.r||w.rpe){ if(kg==null||kg<=0||kg>500||r==null||r<1||r>12) return n+': bitte Gewicht und 1–12 Wiederholungen eintragen oder alles leer lassen.'; if(rpe!=null&&(rpe<5||rpe>10)) return n+': RPE zwischen 5 und 10.'; } } }
-  if(st===6 && (d.days.length<2||d.days.length>4)) return 'Bitte 2 bis 4 Trainingstage wählen.';
+  if(st===7 && (d.days.length<2||d.days.length>4)) return 'Bitte 2 bis 4 Trainingstage wählen.';
   return ''; }
-ACT.obNext = ()=>{ obCollect(); const e=obCheck(); if(e){ toast(e); return; } ui.ob.step=Math.min(OB_STEPS.length-1, ui.ob.step+1); render(); window.scrollTo(0,0); };
+ACT.obNext = ()=>{ obCollect(); const e=obCheck(); if(e){ toast(e); return; }
+  if(ui.ob.step===OB_SYS){ const tx=document.getElementById('sys-text'); if(tx && tx.value.trim() && !(ui.sys&&ui.sys.res)){ ACT.sysRead(); if(ui.sys&&ui.sys.res){ window.scrollTo(0,0); return; } } sysPrefill(ui.ob.d); }
+  ui.ob.step=Math.min(OB_STEPS.length-1, ui.ob.step+1); render(); window.scrollTo(0,0); };
 ACT.obBack = ()=>{ obCollect(); ui.ob.step=Math.max(0, ui.ob.step-1); render(); window.scrollTo(0,0); };
 ACT.obLater = ()=>{ ui.obSkip=true; ui.ob=null; render(); toast('Du kannst die Einrichtung im Profil jederzeit starten.'); };
 ACT.obOpen = ()=>{ ui.obSkip=false; obState().manual=true; ui.view='profil'; render(); window.scrollTo(0,0); };
@@ -1998,6 +2196,7 @@ ACT.obFinish = ()=>{ const d=ui.ob.d, p=S.profile, t=todayISO(); const name=c=>(
     S.tests.push({ id:uid('test'), source:'selbstangabe', createdAt:new Date().toISOString(), name:tn, category:'Kraft', date:t, value:Math.round(v*0.95*2)/2, unit:'kg', reps:r, rpe:rpe!=null?rpe:9, detail:'', conditions:'Selbstangabe bei der Einrichtung (95 % von '+fmtNum(v)+' kg)', note:'zählt nicht für Ranglisten' }); });
   const stage=entryStage(d, d.exp, d.pain.length>0);
   p.entry={ stage, start:obStart(), w8:d.w8, last:d.last, lifts:d.lifts, pain:d.pain.slice(), at:t };
+  if(ui.sys && ui.sys.res) sysApply(ui.sys.res, d.min); ui.sys=null;   // eigenes Trainingssystem (6.4)
   p.onboarded=t;
   ui.ob=null; ui.view='uebersicht'; save(); apReplan(); render(); window.scrollTo(0,0); toast('Eingerichtet – AOS hat deinen Plan erstellt.'); };
 
@@ -2404,6 +2603,10 @@ function tpContext(){
   const pref={}; const addPref=o=>Object.entries(o||{}).forEach(([t,l])=>{ pref[t]=(pref[t]||[]).concat(l.filter(id=>!(pref[t]||[]).includes(id))); });
   if(E) addPref(E.pref); inj.forEach(([,v])=>addPref(v.pref)); const mob=p.mobility||{}; if(mob.ankle===false) addPref(TP.mod.mobil.ankle.pref);
   if(p.heightCm>=TP.mod.gross.cm) addPref(TP.mod.gross.pref);
+  // Vorlieben aus dem eigenen Trainingssystem (6.4): nur Übungen, die ohnehin Kandidat des Slots sind; Stufe „mittel“ nur Hauptübungen
+  const ip=Array.isArray(p.exPrefs)?p.exPrefs:[]; if(ip.length && p.imported && p.imported.level!=='schwach'){ const io={};
+    groups.forEach(g=>Object.keys(TP.gruppen[g.id].k||{}).forEach(ty=>{ if(p.imported.level==='mittel' && !/^main_/.test(ty)) return; const l=tpList(g,ty); ip.forEach(id=>{ if(l.includes(id) && !(io[ty]=io[ty]||[]).includes(id)) io[ty].push(id); }); }));
+    addPref(io); }
   const phaseAb={}; const codAb=inj.map(([,v])=>v.codAb).filter(Boolean).sort().slice(-1)[0]||null;   // Übung/Muster erst ab Phase
   inj.forEach(([,v])=>Object.assign(phaseAb, v.ab||{})); if(age>=35) phaseAb.depth_jump='P4';
   const gz=TP.mod.gewicht[p.weightGoal]||{}; const assistDelta=ph=>((gz.sd||{})[ph]||0)+(p.extLoad?TP.mod.aussen.sd:0);
@@ -4367,6 +4570,7 @@ function viewProfile(){
     '<div class="fields">'+inp('p-h','Größe (cm)',p.heightCm,'inputmode="numeric"')+inp('p-tw','Zielgewicht (kg, optional)',fmtNum(p.targetWeightKg),'inputmode="decimal"')+'</div>'+
     '<button class="primary" data-act="saveProfileSlim">Speichern</button>');
   h+=athleteSection(); h+=frameSection();
+  if(!pureCoach()){ const I=p.imported; h+=pdet('sys','Eigenes Trainingssystem',I?'Football-Check '+I.score+' / 12':'optional',sysProfile()); }
   h+=calSection();
   h+=pdet('loc','Trainingsorte',(S.profile.locations||[]).length+' Orte',locSection());
   h+=pushSection();
@@ -4763,6 +4967,7 @@ function coachDetail(){ const a=(TEAM.athletes||[]).find(x=>x.id===TEAM.detail);
   h+='<section class="card"><h2>Körpergewicht</h2>'+(BW.length?'<p>'+BW.map(b=>fmtDateShort(b.date)+': '+fmtNum(b.kg)+' kg').join(' · ')+'</p>':'<p class="small muted">Keine Messungen.</p>')+'</section>';
   const T={}; (D.tests||[]).filter(t=>t.date).sort((x,y)=>x.date<y.date?1:-1).forEach(t=>{ if(!T[t.name]) T[t.name]=t; });
   h+='<section class="card"><h2>Tests (jeweils der letzte)</h2>'+(Object.keys(T).length?'<table><thead><tr><th>Test</th><th>Wert</th><th>Datum</th></tr></thead><tbody>'+Object.values(T).map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+esc(testValueText(t))+'</td><td>'+fmtDateShort(t.date)+'</td></tr>').join('')+'</tbody></table>':'<p class="small muted">Keine Tests.</p>')+'</section>';
+  const I=(D.profile||{}).imported; if(I) h+='<section class="card"><h2>Eigenes Trainingssystem</h2><p class="small">Übernommen am '+fmtDate(I.at)+' · Football-Check '+I.score+' / 12 ('+esc(SYS_LEVEL[I.level]||'')+')'+(I.split?' · '+esc(I.split):'')+'</p>'+(((D.profile||{}).exPrefs||[]).length?'<p class="small muted">Vorlieben: '+esc(D.profile.exPrefs.slice(0,10).map(id=>(REF.exMap[id]||{}).name_de||id).join(', '))+'</p>':'')+'</section>';
   const G=(D.goals||[]).filter(g=>g.status==='aktiv'); if(G.length) h+='<section class="card"><h2>Ziele</h2><p>'+G.map(g=>esc(g.name)+' '+fmtNum(g.target)+' '+esc(g.unit||'')).join(' · ')+'</p></section>';
   return h; }
 ACT.teamLoad = ()=>teamLoadAthletes();

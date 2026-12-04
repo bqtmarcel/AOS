@@ -140,9 +140,10 @@ FLOW = """(async()=>{
     setv('ob-main','RB'); CHG.obPos(); setv('ob-sec','DE'); CHG.obPos(); ACT.obNext();
     setv('ob-h','180'); setv('ob-kg','90'); setv('ob-by','2000'); ACT.obSet({dataset:{v:'sex:m'}}); ACT.obNext(); if(ui.ob.step!==3) return 'Onboarding: Körperdaten nicht übernommen';
     ACT.obSet({dataset:{v:'clean:1'}}); ACT.obNext();
-    ['w8:6-8','last:kurz','lifts:ja'].forEach(v=>ACT.obSet({dataset:{v}})); setv('ob-sq-kg','100'); setv('ob-sq-r','5'); setv('ob-sq-rpe','8'); ACT.obNext(); if(ui.ob.step!==5) return 'Onboarding: Trainingsstand nicht übernommen';
+    if(ui.ob.step!==OB_SYS || !document.getElementById('sys-text')) return 'Onboarding: Schritt Eigenes System fehlt'; ACT.obNext();   // eigenes System ist optional
+    ['w8:6-8','last:kurz','lifts:ja'].forEach(v=>ACT.obSet({dataset:{v}})); setv('ob-sq-kg','100'); setv('ob-sq-r','5'); setv('ob-sq-rpe','8'); ACT.obNext(); if(ui.ob.step!==6) return 'Onboarding: Trainingsstand nicht übernommen';
     ACT.obSet({dataset:{v:'loc:home'}}); setv('ob-loctext','Langhantel, Rack, Kurzhanteln, Bank'); ACT.obNext(); ACT.obNext(); ACT.obPain({dataset:{v:'knie'}}); ACT.obNext();
-    if(ui.ob.step!==8 || !document.getElementById('onboarding').textContent.includes('Kurzer Einstieg')) return 'Onboarding: Zusammenfassung/Einstiegsstufe falsch';
+    if(ui.ob.step!==9 || !document.getElementById('onboarding').textContent.includes('Kurzer Einstieg')) return 'Onboarding: Zusammenfassung/Einstiegsstufe falsch';
     ACT.obFinish(); const p=S.profile; const tst=S.tests.find(t=>t.source==='selbstangabe');
     const ok=!ui.ob && p.onboarded && p.positions.map(x=>x.code+x.weight).join()==='RB70,DE30' && p.entry.stage===2 && p.heightCm===180 && p.planEngine==='gruppen'
       && tst && tst.value===95 && (p.locations.find(l=>l.id==='loc-own')||{}).text.includes('Rack') && S.bodyweight.some(x=>x.kg===90) && !document.getElementById('onboarding');

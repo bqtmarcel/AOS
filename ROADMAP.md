@@ -21,7 +21,7 @@ Dieses Repo ist öffentlich: Hier stehen nur Aufgaben und Termine, keine persön
 | **M1** | 21.11.–06.12.2026 | Neue Basis: Datenbank, Login, Migration | AOS läuft wie heute, auf Supabase | 12 / 12 ✅ |
 | **M2** | 21.11.2026 | Engine personenneutral | persönliche Vorlieben nur noch im Profil | 6 / 6 ✅ |
 | **M3** | 21.11.2026 | Positionsgruppen | Planung für alle Positionen | 10 / 12 |
-| **M4** | 28.12.2026–10.01.2027 | Einladungen, Onboarding, Datenschutz, Pilot | 3–5 Pilot-Athleten nutzen AOS | 12 / 20 |
+| **M4** | 28.12.2026–10.01.2027 | Einladungen, Onboarding, Datenschutz, Pilot | 3–5 Pilot-Athleten nutzen AOS | 16 / 20 |
 | **Start** | ab 11.01.2027 | Teamstart | alle eingeladenen Spieler | 0 / 2 |
 | **M5** | 11.–24.01.2027 | Coach-Übersicht | Coach sieht alle Athleten | 6 / 7 |
 | **M6** | 25.01.–07.02.2027 | Ranglisten mit AOS-Kraftindex | erste Ranglisten nach der Testwoche Anfang Februar | 6 / 7 |
@@ -92,10 +92,10 @@ Hinweis: Bestehende Profile planen weiter mit den bisherigen Vorlagen, bis der A
 - [x] **M4.7b** Erinnerungen zuverlässig stündlich: Versand über Supabase (pg_cron + Edge Function `erinnerungen`, Schlüssel im Vault) statt GitHub-Zeitplan (lief nur 1–3× am Tag); Probelauf und Test-Push erfolgreich ✅ 03.12.2026
 - [x] **M4.8** 👤 Freigabe durch den Vorstand einholen ✅ 21.11.2026
 - [x] **M4.13** Spezifikation „Eigenes Trainingssystem übernehmen“ (Mischform: eigenes System wird zu Vorlieben, AOS plant weiter; Text und Strong-Export; Football-Check) – Mehrbenutzer-Spezifikation 6.4 ✅ 04.12.2026
-- [ ] **M4.14** Einlesen: Text- und Strong-Import, Erkennen von Tagen und Dosierung, Zuordnung zur Übungsdatenbank mit Synonymliste, Auswahl bei unsicheren Treffern, **vor M4.9**
-- [ ] **M4.15** Football-Check (0–12) und Vorlieben in der Engine (`profile.exPrefs`, Aufteilung, Startwerte), **vor M4.9**
-- [ ] **M4.16** Schritt im Onboarding und im Profil → Planung, Anzeige in der Coach-Übersicht, **vor M4.9**
-- [ ] **M4.17** Prüfung: drei Beispielpläne (starkes, mittleres, schwaches System) als Text einlesen; Zuordnung, Football-Check und geplante Einheiten passen, Klicktest grün, **vor M4.9**
+- [x] **M4.14** Einlesen: Text- und Strong-Import, Erkennen von Tagen und Dosierung, Zuordnung zur Übungsdatenbank mit Synonymliste, Auswahl bei unsicheren Treffern ✅ 04.12.2026
+- [x] **M4.15** Football-Check (0–12) und Vorlieben in der Engine (`profile.exPrefs`, Aufteilung, Startwerte) ✅ 04.12.2026
+- [x] **M4.16** Schritt im Onboarding und im Profil (Bereich „Eigenes Trainingssystem“), Anzeige in der Coach-Übersicht ✅ 04.12.2026
+- [x] **M4.17** Prüfung: drei Beispielpläne (starkes, mittleres, schwaches System) als Text und ein Strong-Export; Zuordnung, Football-Check, Vorlieben in der Engine und Onboarding geprüft (`tests/import.py`, läuft mit der Action „Gruppentest“), Klicktest grün ✅ 04.12.2026
 - [ ] **M4.9** 👤 Pilot ab ca. 04.01.: Pilot-Athleten einladen, eine Woche trainieren lassen, Rückmeldungen sammeln
 - [ ] **M4.10** Rückmeldungen aus dem Pilot umsetzen
 - [ ] **M4.11** Prüfung: Onboarding ohne Hilfe geschafft, niemand sieht fremde Daten, Pläne passen zu Position und Ausstattung
