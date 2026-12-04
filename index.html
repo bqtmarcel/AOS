@@ -2620,6 +2620,7 @@ function plWeekPlan(b, week){
   const missing=(b.session_order||[]).filter(t=>!present.has(t) && (plTemplate(b,t)||{slots:[]}).slots.some(sl=>(sl.dose||{})[week] && !doneSlots.has(sl.id)));
   const assign={}; upcoming.forEach(u=>{ assign[u.tpl]=[]; });
   const redistributed = missing.length>0 && upcoming.length>0;
+  const single = done.length+upcoming.length===1 && upcoming.length===1;   // nur eine Einheit in der Woche → Ganzkörper
   if(redistributed){
     const rank={ power:0, main:1, assistance:2, optional:3 }; const pool=[];
     upcoming.map(u=>u.tpl).concat(missing).forEach(tid=>{ const t=plTemplate(b,tid); if(!t) return;
@@ -2628,13 +2629,25 @@ function plWeekPlan(b, week){
     const pat=sl=>(REF.exMap[sl.candidates[0]]||{}).pattern;
     const clash=(tid,sl)=>assign[tid].some(x=>x.sl.candidates[0]===sl.candidates[0] || (x.sl.role==='main' && sl.role==='main' && pat(x.sl)===pat(sl)));
     const mins=tid=>plEst(assign[tid].map(x=>plSlotItem(x.sl,week)), 0);
+    // Zusammenlegen nur innerhalb der Körperhälfte (Oberkörper + Oberkörper, Unterkörper + Unterkörper).
+    // Ausnahme: Findet in der Woche nur eine Einheit statt, wird sie zur Ganzkörpereinheit (Nutzervorgabe 04.12.2026).
+    const grp=t=>(plTemplate(b,t)||{}).group; const fits=(t,g)=>single || grp(t)===g;
     pool.forEach(p=>{ let target=null;
       if(p.home && !clash(p.home,p.sl)) target=p.home;
-      else { const g=(plTemplate(b,p.tid)||{}).group; const cost=t=>mins(t)+(((plTemplate(b,t)||{}).group===g||(plTemplate(b,t)||{}).group==='full')?0:15);
-        target=Object.keys(assign).filter(t=>!clash(t,p.sl)).sort((x,y)=>cost(x)-cost(y))[0]||null; }
+      else { const g=grp(p.tid);
+        target=Object.keys(assign).filter(t=>fits(t,g) && !clash(t,p.sl)).sort((x,y)=>mins(x)-mins(y))[0]||null; }
       if(target) assign[target].push({ sl:p.sl, from:p.tid===target?null:p.tid }); });
   }
-  return { count:done.length+upcoming.length, full, done, upcoming, missing, assign, redistributed };
+  return { count:done.length+upcoming.length, full, done, upcoming, missing, assign, redistributed, single:redistributed&&single };
+}
+/* Text zur Wochenverteilung: zusammengelegt wird nur innerhalb der Körperhälfte, bei nur einer Einheit Ganzkörper */
+function wkRedistTxt(wp){
+  if(!wp.redistributed) return 'Alle Einheiten wie geplant.';
+  const used=new Set(Object.values(wp.assign).flat().map(x=>x.from).filter(Boolean));
+  const inn=wp.missing.filter(t=>used.has(t)), out=wp.missing.filter(t=>!used.has(t)), max=' Höchstens '+sessionMax()+' min.';
+  if(wp.single){ const u=wp.upcoming[0]; return 'Nur eine Einheit: '+u.tpl+' ('+WD[weekdayOf(u.date)]+') wird zur Ganzkörpereinheit mit dem Wichtigsten aus '+wp.missing.join(', ')+'.'+max; }
+  return (inn.length?'Der Umfang von '+inn.join(', ')+' ist auf '+wp.upcoming.map(u=>u.tpl+' ('+WD[weekdayOf(u.date)]+')').join(', ')+' verteilt, nur innerhalb von Ober- bzw. Unterkörper.':'')+
+    (out.length?(inn.length?' ':'')+out.join(', ')+' entfällt – keine offene Einheit derselben Körperhälfte.':'')+max;
 }
 /* ---------- AOS lernt mit (je Athlet aus seinen eigenen Protokollen) ----------
    Dauer: Verhältnis tatsächliche Dauer / ungekorrigierte Schätzung der letzten vollständigen Einheiten (Median, ab 2 Einheiten, 0,6–1,4).
@@ -3981,7 +3994,7 @@ function viewPlan(){
   }
   h+='</tbody></table></div><p class="small muted">✓ erledigt · ○ offen · ✗ verpasst<br>Tag antippen zum Ändern</p>';
   if(plBlockAt(today)===b){ const wk=plWeek(b,today); const wp=plWeekPlan(b,wk);
-    h+='<p class="small"><strong>Diese Woche: '+wp.count+' Einheit'+(wp.count===1?'':'en')+'.</strong> '+(wp.redistributed?'Der Umfang von '+wp.missing.join(', ')+' ist auf '+wp.upcoming.map(u=>u.tpl+' ('+WD[weekdayOf(u.date)]+')').join(', ')+' verteilt, jede Einheit höchstens '+sessionMax()+' min.':'Alle Einheiten wie geplant.')+'</p>'; }
+    h+='<p class="small"><strong>Diese Woche: '+wp.count+' Einheit'+(wp.count===1?'':'en')+'.</strong> '+wkRedistTxt(wp)+'</p>'; }
   h+='</div>';
   // Templates
   h+='<h2>Einheiten</h2>';
