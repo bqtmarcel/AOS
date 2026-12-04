@@ -600,7 +600,7 @@ function seedData(){
   return {
     schemaVersion: SCHEMA_VERSION,
     meta: { createdAt: now, updatedAt: now, app:'AOS – Athlete Operating System' },
-    profile: { name:'', birthYear:null, heightCm:null, targetWeightKg:null, positions:[], locations:[], trainingDays:['MON','TUE','THU','FRI'], experience:'fortgeschritten', cleanSafe:false, planEngine:'gruppen', planEngineSince:'' },
+    profile: { name:'', birthYear:null, heightCm:null, targetWeightKg:null, positions:[], locations:[], trainingDays:['MON','TUE','THU','FRI'], sessionMin:60, experience:'fortgeschritten', cleanSafe:false, planEngine:'gruppen', planEngineSince:'' },
     goals: [], tests: [], bodyweight: [], blocks: [], sessions: [],
     unavailable: [], suggestionDecisions: {}, calendar: [],
     nutrition: defaultNutrition(),
@@ -664,6 +664,8 @@ function migrate(d){
   if(!has('loc-field')){ L.push({ id:'loc-field', name:'Feld', note:'', source:'standard' });
     const rank={ 'loc-public':0, 'loc-own':1, 'loc-field':2 }; L.sort((a,b)=>(rank[a.id]??9)-(rank[b.id]??9)); }
   L.forEach(l=>{ if(l.id==='loc-own' && l.name==='Eigenes Gym') l.name='Home Gym'; if(typeof l.text!=='string') l.text=''; if(!Array.isArray(l.days)) l.days=[]; });
+  // Zeit pro Einheit legt jeder Athlet selbst fest (Onboarding/Profil). Altdaten ohne Angabe behalten die bisherige Grenze von 70 min.
+  if(!(+d.profile.sessionMin>=30 && +d.profile.sessionMin<=120)) d.profile.sessionMin = 70;
   d.blocks = Array.isArray(d.blocks) ? d.blocks : [];   // nur noch leerer Platzhalter (W3), Pläne erzeugt der Sessionplaner
   if(!d.sync) syncMigrateLegacy(d);
   cleanupLegacy(d);
@@ -1861,7 +1863,7 @@ ACT.apShare = el=>{ const P=S.profile.positions||[]; if(P.length<2) return; cons
 function frameSection(){ const p=S.profile; const inj=p.injuries||[]; const mob=p.mobility||{}; const sm=sessionMax();
   const chips=(act,list,on)=>'<div>'+list.map(([v,n])=>'<button class="chip" data-act="'+act+'" data-v="'+v+'" aria-pressed="'+on(v)+'">'+n+'</button>').join('')+'</div>';
   const yn=k=>chips('apMob',[[k+':1','ok'],[k+':0','eingeschränkt']],v=>(mob[k]!==false)===(v.slice(-1)==='1'));
-  let b='<label>Zeit pro Einheit (inkl. Aufwärmen)</label>'+chips('apTime',[45,60,70,75,90].map(m=>[m,m+' min']),v=>+v===sm)+
+  let b='<label>Zeit pro Einheit (inkl. Aufwärmen)</label>'+chips('apTime',SESSION_CHOICES.map(m=>[m,m+' min']),v=>+v===sm)+
     '<label>Verletzungen der letzten 12 Monate</label>'+chips('apInj',Object.entries(INJ_NAME),v=>inj.includes(v))+
     '<p class="small muted">AOS plant dafür Pflicht- und Schutzübungen ein und lässt riskante Übungen weg. Aktuelle Beschwerden gibst du wie bisher beim Start der Einheit an.</p>'+
     '<label>Mobilitäts-Check (beim Aufwärmen in Woche 1)</label><p class="small muted">Überkopf an der Wand · Knie zur Wand (mind. 8 cm) · Front-Rack-Position</p>'+
@@ -1932,7 +1934,8 @@ function viewOnboarding(){ const O=obState(), d=O.d, st=O.step; const dn={MON:'M
     else b+='<p class="small muted">AOS nimmt die übliche Ausstattung an. Einzelne Geräte kannst du später im Profil unter Trainingsorte ändern.</p>'; }
   if(st===6) b='<label>An welchen Tagen machst du Krafttraining?</label><div class="chips7">'+DAY_KEYS.map(k=>'<button class="chip" data-act="obDay" data-v="'+k+'" aria-pressed="'+d.days.includes(k)+'">'+dn[k]+'</button>').join('')+'</div>'+
       '<p class="small muted">2–4 Tage. Bei weniger Tagen verteilt AOS den Wochenumfang auf diese Tage.</p>'+
-      '<label>Zeit pro Einheit (inkl. Aufwärmen)</label>'+obChips('obSet',[45,60,75,90].map(m=>['min:'+m,m+' min']),v=>v==='min:'+d.min);
+      '<label>Zeit pro Einheit (inkl. Aufwärmen)</label>'+obChips('obSet',SESSION_CHOICES.map(m=>['min:'+m,m+' min']),v=>v==='min:'+d.min)+
+      '<p class="small muted">Deine Obergrenze: AOS plant keine Einheit länger und kürzt lieber clever. Später im Profil änderbar.</p>';
   if(st===7) b='<label>Verletzungen der letzten 12 Monate</label>'+obChips('obInj',Object.entries(INJ_NAME),v=>d.inj.includes(v))+
       '<label>Aktuelle Beschwerden</label>'+obChips('obPain',OB_PAIN,v=>d.pain.includes(v))+
       '<p class="small muted">AOS plant dafür Schutzübungen ein und lässt riskante Übungen weg. AOS stellt keine Diagnose – bei anhaltenden Beschwerden bitte ärztlich abklären.</p>'+
@@ -2582,7 +2585,7 @@ ACT.dayEditSet = el=>{ const d=el.dataset.d, v=el.dataset.v; const key='sched|'+
 /* Wie viele Einheiten finden in dieser Woche wirklich statt, und wohin wandern die Kernübungen fehlender Einheiten? */
 /* Wochenplan: Fallen in einer Woche Einheiten weg, verteilt AOS den gesamten Wochenumfang neu auf die verbleibenden Einheiten.
    Jede Übung bleibt möglichst in ihrer Einheit, die übrigen gehen nach Priorität dorthin, wo am wenigsten Zeit verplant ist
-   (gleiche Körperhälfte bevorzugt). Danach kürzt plFit jede Einheit effizient auf max. 70 min (Supersätze, weniger Sätze, Unwichtiges weg). */
+   (gleiche Körperhälfte bevorzugt). Danach kürzt plFit jede Einheit effizient auf die Zeit pro Einheit aus dem Profil (Supersätze, weniger Sätze, Unwichtiges weg). */
 function plSlotItem(sl, week){ const d=(sl.dose||{})[week]||[1,'']; return { slot:sl, role:sl.role, prio:sl.prio, method:sl.method, sets:d[0], reps:String(d[1]), rest:sl.rest||[60,90], ex:REF.exMap[(sl.candidates||[])[0]] }; }
 /* Reihenfolge in einer neu zusammengesetzten Einheit: Sprünge vor Gewichtheben, Kniebeuge vor Drücken/Ziehen vor Kreuzheben */
 function plSeq(sl){ const p=(REF.exMap[(sl.candidates||[])[0]]||{}).pattern||'';
@@ -2684,8 +2687,9 @@ function fmtSec(t){ return Math.floor(t/60)+':'+String(Math.round(t%60)).padStar
 function restWarnings(){ let v; try{ v=learn(); }catch(e){ return []; }
   return Object.entries(v.rest).filter(([,r])=>r.warn).map(([role,r])=>'Pausen bei '+(ROLE_REST_LABEL[role]||role)+' meist zu kurz (Ø '+fmtSec(r.rs)+' statt '+fmtSec(r.plan)+'): Der nächste Satz liegt dann im Schnitt '+fmtNum(Math.round(r.dShort*10)/10)+' RPE höher'+(r.nOk>=3?' als nach voller Pause (+'+fmtNum(Math.round(r.dOk*10)/10)+')':'')+'. Nimm dir die volle Pause.'); }
 
-/* ---------- Zeitbudget: max. 70 min pro Einheit ---------- */
-const SESSION_MAX_MIN=70;   // Standard (Sessionplaner 3.10): 60–70 min, nie länger
+/* ---------- Zeitbudget: höchstens die Zeit pro Einheit, die der Athlet im Profil festlegt ---------- */
+const SESSION_MAX_MIN=60;   // Standard, falls nichts angegeben ist (Sessionplaner 8); jeder Athlet wählt seine eigene Dauer
+const SESSION_CHOICES=[30,45,60,70,75,90,120];   // Auswahl in Onboarding und Profil (min, inkl. Aufwärmen)
 function sessionMax(){ const m=typeof S!=='undefined'&&S&&S.profile&&+S.profile.sessionMin; return m>=30&&m<=120 ? m : SESSION_MAX_MIN; }
 function sessionLimit(avail){ return Math.min(avail||sessionMax(), sessionMax()); }
 function plGroup(ex){ const p=(ex&&ex.pattern)||'';
@@ -3127,7 +3131,7 @@ function plBuild(inp){
       const n=Math.max(r0, Math.min(r1, a.sets)); if(bb.sets!==n){ bb.reasons.push('Kontrastpaar: '+n+' Runden wie '+a.ex.name_de+'.'); bb.sets=n; }
       if(lim){ while(cSum()>lim && bb.sets>r0){ bb.sets--; } }
       items.splice(items.indexOf(bb),1); items.splice(items.indexOf(a)+1,0,bb); }); }
-  // Zeitbudget (8): höchstens 70 min, effizient gekürzt (plFit)
+  // Zeitbudget (8): höchstens die Zeit pro Einheit aus dem Profil, effizient gekürzt (plFit)
   const limitMin=sessionLimit(inp.avail);
   const fit=plFit(items, limitMin, (b.warmup_min||rules.warmup_min||7), dropped);
   if(fit.steps.length) notes.push('Zeit: höchstens '+limitMin+' min → '+fit.steps.map(x=>/^weggelassen/.test(x)?(n=>n+(n===1?' Übung':' Übungen')+' weggelassen (siehe unten)')(x.split(',').length):x).join(', ')+'.'+(fit.over?' Die Grundübungen bleiben, deshalb ca. '+fit.min+' min.':''));
