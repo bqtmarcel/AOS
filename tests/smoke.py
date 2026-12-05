@@ -171,9 +171,9 @@ FLOW = """(async()=>{
   const sid=ui.sessionId; document.querySelector('nav [data-view="tests"]').click();
   if(ui.sessionId!==sid || !document.querySelector('.live-bar')) return 'Laufende Einheit geht beim Wechsel der Ansicht verloren';
   if(!localStorage.getItem('aos-live-v1')) return 'Laufende Einheit nicht auf dem Gerät gesichert';
-  document.querySelector('.live-bar').click(); if(!document.querySelector('[data-act="saveDraft"]')) return 'Zurück zur laufenden Einheit klappt nicht';
+  document.querySelector('.live-bar').click(); if(!document.querySelector('[data-act="finishLog"]')) return 'Zurück zur laufenden Einheit klappt nicht';
   ACT.saveDraft(); if(!sessionById(sid).draft) return 'Zwischenspeichern speichert nichts';
-  document.querySelector('[data-act="saveLog"]').click(); document.querySelectorAll('.fin').forEach(x=>x.remove());
+  document.querySelector('[data-act="finishLog"]').click(); { const fa=document.querySelector('[data-act="finishAs"][data-st="absolviert"]'); if(fa) fa.click(); } document.querySelectorAll('.fin').forEach(x=>x.remove());
   if(document.getElementById('rest-bar')) return 'Pausentimer bleibt nach dem Speichern';
   const done=sessionById(sid); if(done.draft || !done.log || done.log.durationMin==null) return 'Dauer oder Zwischenstand nach dem Beenden falsch';
   if(localStorage.getItem('aos-live-v1')) return 'Laufende Einheit bleibt nach dem Beenden gespeichert';
