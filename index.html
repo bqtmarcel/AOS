@@ -478,14 +478,15 @@ nav.tabs button[aria-current="page"]{background:var(--chrome);color:#0f1012;box-
 .ex-head{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
 .ex-no{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:var(--r-ctl);font-family:var(--mono);font-weight:700;font-size:var(--fs-ctl);background:linear-gradient(180deg,#3a3e44,#26292d);box-shadow:var(--edge);color:var(--text)}
 .ex-main .ex-no{background:var(--chrome);color:#0f1012;box-shadow:inset 0 1px 0 #fff}
-.ex-name{flex:1;min-width:0;font-size:var(--fs-md);font-weight:700;letter-spacing:-.01em;line-height:1.2}
-.ex-tags{display:flex;gap:4px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.ex-name{flex:1 1 0;min-width:7.5em;font-size:var(--fs-md);font-weight:700;letter-spacing:-.01em;line-height:1.2;overflow-wrap:normal;-webkit-hyphens:auto;hyphens:auto}   /* lange Namen an Silben/Bindestrich trennen statt mitten im Wort */
+.ex-tags{display:flex;gap:4px;flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end}   /* Tags stapeln sich, bevor der Name zu schmal wird */
 .ex-main{border-color:rgba(255,255,255,.12)}
 .ex-main::before{content:'';position:absolute;left:-1px;top:14px;bottom:14px;width:3px;border-radius:0 var(--r-xs) var(--r-xs) 0;background:var(--chrome)}
 .ex-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:12px 0 8px}
 .ex-stats .st{display:flex;flex-direction:column;gap:2px;padding:8px 10px 9px;border-radius:var(--r-ctl);background:linear-gradient(180deg,#111214,#0b0c0d);box-shadow:var(--well);min-width:0}
 .ex-stats .st-k{font-size:var(--fs-xs);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
-.ex-stats .st b{font-size:var(--fs-lg);font-weight:750;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:#fff;-webkit-hyphens:manual;hyphens:manual}
+.ex-stats .st b{font-size:var(--fs-lg);font-weight:750;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:#fff;overflow-wrap:normal;-webkit-hyphens:auto;hyphens:auto}
+.ex-tags .badge{white-space:nowrap}
 .ex-stats .st small{font-size:var(--fs-xs);color:var(--muted);line-height:1.25}
 .last-perf{margin:0 0 6px}
 
