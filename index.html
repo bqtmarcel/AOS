@@ -162,7 +162,7 @@ details[open]>summary::before{content:'–'}
 .day.unavail{background:repeating-linear-gradient(45deg,var(--surface2),var(--surface2) 6px,var(--surface) 6px,var(--surface) 12px)}
 .day.today{border-color:var(--line2)}
 .day h4{margin:0 0 6px;font-size:var(--fs-s);display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
-.chips5{display:flex;gap:6px}.chips5 .chip{flex:1;margin:3px 0;font-size:var(--fs-lg);font-weight:600;min-height:52px;font-variant-numeric:tabular-nums}
+.chips5{display:flex;gap:6px}.scale5{display:flex;justify-content:space-between;margin:2px 4px 0}.chips5 .chip{flex:1;margin:3px 0;font-size:var(--fs-lg);font-weight:600;min-height:52px;font-variant-numeric:tabular-nums}
 .chips7{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.chips7 .chip{margin:0;padding-left:0;padding-right:0;min-width:0}
 .chips10{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.chips10 .chip{margin:0;min-height:44px;font-weight:600;font-variant-numeric:tabular-nums}
 
@@ -1327,7 +1327,6 @@ function logForm(){
   if(live && dr.startedAt) h+='<div class="live-head"><span>Einheit läuft seit '+esc(new Date(dr.startedAt).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'}))+'</span><b data-clock="'+esc(dr.startedAt)+'">'+clockTxt(dr.startedAt)+'</b></div>';
   if(live && 'Notification' in window && Notification.permission==='default' && 'serviceWorker' in navigator) h+='<p class="small muted">Pausen-Alarm auch als Mitteilung: <button class="link" data-act="restNotifyAsk">erlauben</button></p>';
   h+=sessNotes(s.planner && live ? s.planner.notes : [], b && b.rules ? ['Blockregeln: '+b.rules] : []);
-  h+=inp('lg-date','Datum',dr.date,'type="date" data-log="meta" data-f="date"');
   if(!dr.exercises.length) h+='<div class="empty">Keine Übungen in dieser Einheit. Füge die Übungen hinzu, die du gemacht hast.</div>';
   dr.exercises.forEach((e,i)=>{
     const pe=(s.plan||[]).find(p=>p.id===e.planExId);
@@ -1355,13 +1354,13 @@ function logForm(){
     });
     if(sp) h+='<div class="plates" id="plates-'+i+'"></div>';
     h+='<div class="row" style="margin-top:8px"><button class="small" data-act="addSet" data-e="'+i+'">+ Satz</button><button class="small" data-act="delSet" data-e="'+i+'" '+(e.sets.length-nW<=1?'disabled':'')+'>− Satz</button>'+
-      (pe && e.metric==='kraft' && (repMin(pe.reps)!=null||pe.loadKg!=null||nW)?'<button class="small" data-act="sollToIst" data-e="'+i+'" title="Leere Felder mit der Vorgabe füllen">Vorgabe eintragen</button>':'')+
+      (pe && e.metric==='kraft' && (repMin(pe.reps)!=null||pe.loadKg!=null||nW)?'<button class="small" data-act="sollToIst" data-e="'+i+'" title="Leere Felder mit der Vorgabe füllen">Vorgabe übernehmen</button>':'')+
       (!e.planExId?'<button class="small danger" data-act="delLogEx" data-e="'+i+'">Übung entfernen</button>':'')+'</div>';
     if(pe && pe.planner && pe.planner.fastCheck) h+=sel('fs-'+i,'Alle Wdh schnell und sauber?',[['','— nicht angegeben —'],['ja','ja'],['nein','nein']],e.fast==null?'':(e.fast?'ja':'nein'),'data-log="fast" data-e="'+i+'"');
     h+=inp('en-'+i,'Notiz zur Übung (optional)',e.note,'data-log="exnote" data-e="'+i+'"')+'</div>';
   });
   h+='<button data-act="addLogEx">+ Übung hinzufügen</button>';
-  h+='<h2>Einheit</h2><div class="fields">'+sel('lg-form','Tagesform',[['','— nicht angegeben —']].concat([1,2,3,4,5].map(n=>[n,FORM_LABEL[n]])),dr.form,'data-log="meta" data-f="form"')+
+  h+='<h2>Einheit</h2><div class="fields">'+inp('lg-date','Datum',dr.date,'type="date" data-log="meta" data-f="date"')+sel('lg-form','Tagesform',[['','— nicht angegeben —']].concat([1,2,3,4,5].map(n=>[n,FORM_LABEL[n]])),dr.form,'data-log="meta" data-f="form"')+
     (s.log?sel('lg-srpe','Wie hart war’s? (1–10)',[['','—']].concat([1,2,3,4,5,6,7,8,9,10].map(n=>[n,n])),dr.srpe,'data-log="meta" data-f="srpe"'):'')+
     (live && dr.startedAt ? '' : inp('lg-dur','Dauer (min, optional)',dr.durationMin,'inputmode="numeric" data-log="meta" data-f="durationMin"'))+'</div>';
   h+=ta('lg-pain','Schmerzen oder Beschwerden (optional)',dr.pain,'data-log="meta" data-f="pain" placeholder="z. B. Ort, Art, wann aufgetreten"');
@@ -1502,17 +1501,18 @@ function viewTests(){
   const bws=S.bodyweight.slice().sort((a,b)=>(a.date||'')<(b.date||'')?-1:1);
   const goalW=S.profile.targetWeightKg;
   const fls=(S.fieldLogs||[]).filter(l=>l.kind!=='game').slice().sort((a,b)=>a.date<b.date?1:-1);
-  if(fls.length) h+=pdet('v-field','Feldtraining',fls.length===1?'1 Einheit':fls.length+' Einheiten','<div class="table-wrap"><table><thead><tr><th>Datum</th><th>Intensität</th><th>Belastung</th></tr></thead><tbody>'+
+  let ana='';   // Analyse-Bereiche kommen ans Ende
+  if(fls.length) ana+=pdet('v-field','Feldtraining',fls.length===1?'1 Einheit':fls.length+' Einheiten','<div class="table-wrap"><table><thead><tr><th>Datum</th><th>Intensität</th><th>Belastung</th></tr></thead><tbody>'+
     fls.slice(0,12).map(l=>'<tr><td><button class="link" data-act="fieldLog" data-d="'+l.date+'">'+fmtDateShort(l.date)+'</button></td><td>'+(l.status==='ausgefallen'?'fand nicht statt':fieldInt(l)+'/5')+'</td><td>'+(l.rpe&&l.durationMin?(l.rpe*l.durationMin)+' AU':'—')+'</td></tr>').join('')+
     '</tbody></table></div><p class="small muted">Belastung = Intensität (als Anstrengung 2–10) × Trainingsdauer. Hilft, harte Wochen zu erkennen.</p>');
-  h+=loadSection()+readySection();
+  ana+=loadSection()+readySection();
   const pts=bws.filter(x=>x.date&&x.kg!=null).map(x=>({x:x.date,y:x.kg}));
   const lastBw=bws.filter(x=>x.kg!=null).slice(-1)[0];
   let bwb= pts.length>=2 ? lineChart(pts,{unit:'kg',goal:goalW,label:'Körpergewicht',trend:true})+'<p class="small muted" style="margin-top:4px">Linie: 7-Tage-Schnitt · Punkte: einzelne Messungen</p>' : '<p class="small muted">Für ein Diagramm werden mindestens zwei Messungen mit Datum benötigt.</p>';
   bwb+='<details><summary class="small">Alle Messungen ('+bws.length+')</summary><div class="table-wrap"><table><thead><tr><th>Datum</th><th>Gewicht</th><th>Notiz</th><th></th></tr></thead><tbody>'+
     bws.slice().reverse().map(x=>'<tr><td>'+(x.date?fmtDate(x.date):badge('Datum fehlt','warn'))+'</td><td>'+(x.approx?'≈ ':'')+fmtNum(x.kg)+' kg</td><td>'+esc(x.note)+' '+srcBadge(x)+'</td><td><button class="small" data-act="editBw" data-id="'+x.id+'">Bearbeiten</button></td></tr>').join('')+'</tbody></table></div></details>';
   h+=pdet('v-bw','Körpergewicht',lastBw?(lastBw.approx?'≈ ':'')+fmtNum(lastBw.kg)+' kg'+(lastBw.date?' · '+fmtDateShort(lastBw.date):'')+bwTrend(bws,lastBw):'noch keine Messung',bwb);
-  h+=goalsSection();
+  const goalsH=goalsSection();
   // Tests
   const names=[...new Set(S.tests.map(t=>t.name))];
   let tb='';
@@ -1525,10 +1525,11 @@ function viewTests(){
   });
   const lastT=S.tests.filter(t=>t.date&&t.value!=null).slice().sort((a,b)=>a.date<b.date?1:-1)[0];
   h+=pdet('v-tests','Testergebnisse',(names.length===1?'1 Test':names.length+' Tests')+(lastT?' · zuletzt '+lastT.name+' '+fmtNum(lastT.value)+(lastT.unit?' '+lastT.unit:'')+testDelta(lastT):''),tb);
+  h+=goalsH;
   // Trainingsverlauf
   const logs=loggedSessions(), nLog=logs.length;
-  h+=pdet('v-prog','Verlauf',(nLog===1?'1 Einheit':nLog+' Einheiten')+(nLog?' · zuletzt '+fmtDateShort(sessionDate(logs[nLog-1])):''),trainingProgress());
-  return h;
+  h+=pdet('v-prog','Einheiten',(nLog===1?'1 Einheit':nLog+' Einheiten')+(nLog?' · zuletzt '+fmtDateShort(sessionDate(logs[nLog-1])):''),trainingProgress());
+  return h+(ana?'<h2>Belastung</h2>'+ana:'');
 }
 /* Vorschauwerte für zugeklappte Karten: Veränderung statt nur letzter Wert */
 function signed(d,unit){ return (d>0?'+':d<0?'−':'±')+fmtNum(Math.abs(d))+(unit?' '+unit:''); }
@@ -1852,7 +1853,7 @@ function athleteSection(){ const mix=posMix(); const main=mix[0]||null, sec=mix[
     : '<p class="small">Bisherige Vorlagen. <button class="link" data-act="apEngine" data-v="gruppen">Auf Positionsgruppen umstellen</button> (gilt ab dem nächsten Block, der laufende bleibt).</p>');
   b+='<label>Trainingstage (Krafttraining)</label><div class="chips7">'+DAY_KEYS.map(d=>'<button class="chip" data-act="apDay" data-v="'+d+'" aria-pressed="'+days.includes(d)+'">'+dn[d]+'</button>').join('')+'</div>'+
     '<p class="small muted">AOS plant bis zu 4 Einheiten pro Woche. Bei weniger Tagen wird der Wochenumfang auf diese Tage verteilt.</p>';
-  return pdet('athlet','Position & Trainingstage', [main?main.code+(sec?' / '+sec.code+' '+sec.share+' %':''):'keine Position', days.length+' Tage'].join(' · '), b); }
+  return pdet('athlet','Position & Trainingstage', [main?main.code+(sec?' '+main.share+' % / '+sec.code+' '+sec.share+' %':''):'keine Position', days.length+' Tage'].join(' · '), b); }
 function apReplan(){ if(typeof REF!=='undefined' && REF.plan && REF.ex){ refSet(REF.plan, REF.ex, REF.at, { nut:REF.nut, food:REF.food, recipes:REF.recipes }); } }
 CHG.apPos = ()=>{ const m=val('ap-main'), s=val('ap-sec'); const old=S.profile.positions||[]; const cur=posMix();
   if(!m){ toast('Bitte eine Hauptposition wählen.'); return; }
@@ -2763,12 +2764,12 @@ ACT.dayEdit = el=>{ const d=el.dataset.d; const b=plBlockAt(d); if(!b) return;
   const cur=plScheduledAt(b,d); const saved=S.sessions.find(x=>x.status==='geplant' && x.plannedDate===d && (x.plan||[]).length);
   const w=plWeek(b,d); const done=plSessions().filter(x=>x.planner.blockId===b.id && isDone(x) && x.planner.week===w).map(x=>x.planner.templateId);
   const opt=(v,l,on)=>'<button class="chip" data-act="dayEditSet" data-d="'+d+'" data-v="'+v+'" aria-pressed="'+(on?'true':'false')+'">'+esc(l)+'</button>';
-  openDlg(WD_LONG[weekdayOf(d)]+', '+fmtDate(d)+' ändern',
+  openDlg('Training am '+WD_LONG[weekdayOf(d)]+', '+fmtDate(d).slice(0,6),
     '<p class="small">Laut Plan: <strong>'+(base?esc(base+(plTemplate(b,base)?' – '+plTemplate(b,base).name:'')):'kein Training')+'</strong>'+(cur.changed?' · jetzt: <strong>'+(cur.tpl||'kein Training')+'</strong>':'')+'</p>'+
     (saved?'<div class="note warn small">Für diesen Tag ist schon „'+esc(saved.name)+'“ gespeichert. Die verschiebst du unter Training → Verschieben / Auslassen.</div>':'')+
-    '<div>'+opt('none','Kein Training',cur.changed&&!cur.tpl)+b.templates.map(t=>opt(t.id, t.id+(done.includes(t.id)?' ✓':''), cur.changed&&cur.tpl===t.id)).join('')+'</div>'+
+    '<div>'+opt('none','Kein Training',cur.changed&&!cur.tpl)+b.templates.map(t=>opt(t.id, t.id+(t.name?' · '+t.name:'')+(done.includes(t.id)?' ✓':''), cur.changed&&cur.tpl===t.id)).join('')+'</div>'+
     (cur.changed?'<p><button class="link" data-act="dayEditSet" data-d="'+d+'" data-v="reset">Wie im Plan</button></p>':'')+
-    '<p class="small muted">Verpasste Einheiten werden nicht nachgeholt. Willst du eine Einheit verlegen, setz den alten Tag auf „Kein Training“ und wähl sie am neuen Tag aus. Einheiten mit ✓ sind diese Woche schon erledigt.</p>',
+    '<p class="small muted">✓ = diese Woche schon erledigt. Zum Verlegen: hier die Einheit wählen und den alten Tag auf „Kein Training“ setzen. Verpasstes wird nicht nachgeholt.</p>',
     '<button data-act="closeDlg">Schließen</button>'); };
 /* Vergangener Tag im Wochenstreifen: geplante Einheit oder freie Einheit nachtragen (Dauer von Hand, kein laufender Timer) */
 ACT.dayPast = el=>{ const d=el.dataset.d; const b=plBlockAt(d); const t=b?plScheduledAt(b,d).tpl:null; const tp=t&&plTemplate(b,t);
@@ -4159,11 +4160,12 @@ function plCurrentLoad(slot, exId, b){
 function viewPlan(){
   let h='<h1>Plan</h1>';
   if(!REF.plan){
-    if(!sbReady()) return h+'<div class="note warn">Der Plan liegt in deinem AOS-Konto. <button class="link" data-act="sbOpen">Anmelden</button></div>';
-    return h+'<div class="note">'+(REF.loading?'Plan wird geladen …':(REF.error||'Plan noch nicht geladen.'))+' <button class="link" data-act="plReload">Neu laden</button></div>';
+    if(!sbReady()) return h+'<div class="note warn">Der Plan liegt in deinem AOS-Konto. <button class="link" data-act="sbOpen">Anmelden</button></div>'+calSection();
+    return h+'<div class="note">'+(REF.loading?'Plan wird geladen …':(REF.error||'Plan noch nicht geladen.'))+' <button class="link" data-act="plReload">Neu laden</button></div>'+calSection();
   }
   const P=REF.plan, today=todayISO();
   h+='<div class="section">'+(cdBlock('cd-plan')||'<strong>Saison</strong>')+'</div>';
+  h+=calSection();
   // Phasen
   h+='<h2>Phasen</h2><div class="section ph-list">'+P.phases.map(ph=>{
     const cur=today>=ph.start && today<=ph.end; const w=Math.round((daysBetween(ph.start,ph.end)+1)/7);
@@ -4267,7 +4269,8 @@ function ovToday(today){
     sub='ca. '+Math.min(sessionMax(), Math.round(t.time_min*plDurFactor()))+' min';
     btn=phBtn('Einheit starten','data-act="go" data-view="training"'); }
   else if(isFieldDay(today)){ title='Kein Gym – '+((fieldCfg()||{}).name||'Feldtraining'); sub=((fieldCfg()||{}).time||'')+' · siehe unten'; }
-  else { const n=plNextTraining(addDays(today,1)); sub=n?'Nächste Einheit: '+n.tpl+' · '+WD[weekdayOf(n.date)]+' '+fmtDate(n.date).slice(0,6):'Erholung'; }
+  else { const n=plNextTraining(addDays(today,1)); sub=n?'Nächste Einheit: '+n.tpl+' · '+WD[weekdayOf(n.date)]+' '+fmtDate(n.date).slice(0,6):'Erholung';
+    if(due.block && due.tpl && due.offday) btn='<button class="block" data-act="go" data-view="training">Trotzdem trainieren ('+esc(due.tpl)+')</button>'; }   // freiwillige Einheit am Ruhetag
   let h='<div class="section hero today-card"><div class="eyebrow">'+(state==='open'?'<span class="dot"></span>':'')+esc(dayLbl+(typ&&T.training?' · '+typ:''))+'</div>';
   h+=ovPhaseLine(today);
   h+='<div class="hero-title">'+tplNameHtml(title)+'</div><div class="hero-sub">'+esc(sub)+'</div>';
@@ -4287,8 +4290,9 @@ function ovWeek(today){
   const mon=mondayOf(today);
   // Sonntag oder vor Blockbeginn: kommende Woche zeigen
   const cur=ovWeekStrip(today, mon); const next=(weekdayOf(today)===0 || !cur) ? ovWeekStrip(today, addDays(mon,7)) : '';
-  if(next) return '<h2>Nächste Woche</h2>'+next;
-  return cur ? '<h2>Diese Woche</h2>'+cur : '';
+  const tip=x=>'<p class="small muted wk-tip">Tag antippen zum Ändern oder Nachtragen'+(x.includes('✗')?' · ✗ verpasst':'')+'</p>';
+  if(next) return '<h2>Nächste Woche</h2>'+next+tip(next);
+  return cur ? '<h2>Diese Woche</h2>'+cur+tip(cur) : '';
 }
 function ovWeekStrip(today, mon){
   const dn=['Mo','Di','Mi','Do','Fr','Sa','So']; let any=false;
@@ -4571,7 +4575,7 @@ function viewProfile(){
     '<button class="primary" data-act="saveProfileSlim">Speichern</button>');
   h+=athleteSection(); h+=frameSection();
   if(!pureCoach()){ const I=p.imported; h+=pdet('sys','Eigenes Trainingssystem',I?'Football-Check '+I.score+' / 12':'optional',sysProfile()); }
-  h+=calSection();
+  if(pureCoach()) h+=calSection();   // Spieler finden den Kalender unter Plan
   h+=pdet('loc','Trainingsorte',(S.profile.locations||[]).length+' Orte',locSection());
   h+=pushSection();
   h+=sbSection();
@@ -4643,7 +4647,8 @@ function weekUpcoming(today){ if(typeof REF==='undefined'||!REF.plan) return nul
   if(!L.length){ L=pick(addDays(mondayOf(today),7)); next=true; }
   return L.length ? { L, next } : null; }
 function weekPreview(today){ const W=weekUpcoming(today); if(!W) return '';
-  const rows=W.L.map(u=>{ const t=plTemplate(u.b,u.tpl); let P=null;
+  const shown=ui.view==='training' && ui.pl ? ui.pl.date : null; const L=W.L.filter(u=>u.date!==shown); if(!L.length) return '';
+  const rows=L.map(u=>{ const t=plTemplate(u.b,u.tpl); let P=null;
     try{ P=plBuild(Object.assign(plDefaults(), { date:u.date, tpl:u.tpl, readiness:3, loc:locDefault(u.date) })); }catch(e){ P={ error:'Vorschau nicht möglich.' }; }
     const head=WD[weekdayOf(u.date)]+' '+fmtDate(u.date).slice(0,6)+' · '+(P&&P.items?plTplName(u.b, t.id, null, P.items.map(x=>x.from).filter(Boolean)):plTplName(u.b, t.id, plWeek(u.b,u.date)));
     let body='';
@@ -4652,8 +4657,8 @@ function weekPreview(today){ const W=weekUpcoming(today); if(!W) return '';
       '<table class="small nostack"><tbody>'+P.items.map((x,i)=>{ const load=x.loadKg!=null?fmtNum(x.loadKg)+' kg'+(x.perHand?' je Hand':'')+(x.backoffKg!=null?' / '+fmtNum(x.backoffKg)+' kg':''):(x.load.calibrate?'kalibrieren':(x.load.text||''));
         return '<tr><td>'+(i+1)+'. '+esc(x.ex.name_de)+'</td><td style="white-space:nowrap">'+x.sets+' × '+esc(x.reps)+'</td><td style="white-space:nowrap">'+esc(load||'—')+'</td></tr>'; }).join('')+'</tbody></table>';
     return pdet('wkprev-'+u.date, head, P.error?'':'ca. '+P.estMin+' min', body); }).join('');
-  return '<h2>'+(W.next?'Nächste Woche':'Kommende Einheiten')+'</h2>'+rows+
-    '<p class="small muted">So plant AOS heute. Vor der Einheit passt AOS nach Readiness, Beschwerden und deinen letzten Sätzen an.</p>'; }
+  return '<h2>'+(W.next?'Nächste Woche':'Kommende Einheiten')+'</h2>'+
+    '<p class="small muted">Vorschau – vor jeder Einheit passt AOS nach Readiness, Beschwerden und deinen letzten Sätzen an.</p>'+rows; }
 
 function plSection(){
   if(!REF.plan){
@@ -4668,14 +4673,14 @@ function plSection(){
       '<div style="font-size:var(--fs-2xl);font-weight:600;letter-spacing:-.03em;line-height:1.2;margin:8px 0 6px">'+(isFieldDay(p.date)?'Kein Gym – Feldtraining':'Ruhetag')+'</div>'+
       (n?'<div class="small muted">Nächste Einheit: <strong>'+esc(n.tpl)+'</strong> · '+WD[weekdayOf(n.date)]+' '+fmtDate(n.date).slice(0,6)+'</div><div class="row" style="margin-top:12px"><button data-act="plDate" data-d="'+n.date+'">Vorschau ansehen</button></div>':'')+'</div>'; }
   let h='<div class="section">';
-  h+='<div class="eyebrow">'+(p.date===today?'Heute':WD[weekdayOf(p.date)]+' '+fmtDate(p.date).slice(0,6))+(b?' · '+esc((due.phase?due.phase.id+' · ':'')+'Woche '+due.week):'')+back+'</div>';
+  h+='<div class="eyebrow">'+(p.date===today?'Heute':WD[weekdayOf(p.date)]+' '+fmtDate(p.date).slice(0,6))+(due.offday?' · Ruhetag, freiwillig':'')+(b?' · '+esc((due.phase?due.phase.id+' · ':'')+'Woche '+due.week):'')+back+'</div>';
   if(t) h+='<div style="font-size:var(--fs-2xl);font-weight:600;letter-spacing:-.03em;line-height:1.2;margin:8px 0 6px">'+tplNameHtml(plTplName(b, t.id, due.week))+'</div>';
   if(due.offday || (pin.tpl && due.tpl && pin.tpl!==due.tpl) || (due.why && !/^laut Wochenplan/.test(due.why))) h+='<p class="small muted">'+esc(due.why)+'</p>';
   due.warnings.filter(w=>!/entfällt/.test(w)).forEach(w=>{ h+='<div class="note warn small">'+esc(w)+'</div>'; });
   if(due.doneToday){ h+='<div class="note small">✓ '+esc(due.doneToday.name)+' ist erledigt. <button class="link" data-act="startLog" data-id="'+due.doneToday.id+'">Protokoll ansehen</button></div>'; }
   if(t && !due.doneToday){
     const LL=S.profile.locations||[]; if(LL.length>1) h+='<label>Ort</label><div>'+LL.map(l=>chipBtn('plChip','loc',l.id,l.name,pin.loc===l.id)).join('')+'</div>';
-    h+='<label>Readiness</label><div class="chips5">'+[1,2,3,4,5].map(n=>chipBtn('plChip','readiness',n,String(n),p.readiness===n)).join('')+'</div>';
+    h+='<label>Readiness – wie fit fühlst du dich?</label><div class="chips5">'+[1,2,3,4,5].map(n=>chipBtn('plChip','readiness',n,String(n),p.readiness===n)).join('')+'</div><div class="scale5 small muted" aria-hidden="true"><span>1 platt</span><span>3 normal</span><span>5 top</span></div>';
     h+='<label>Beschwerden?</label><div>'+[[0,'keine'],[2,'leicht'],[4,'mittel'],[7,'stark']].map(([v,l])=>chipBtn('plChip','painLvl',v,l,(p.pain||0)===v)).join('')+'</div>';
     if(p.pain>0) h+='<label>Wo?</label><div>'+Object.keys(REGION_LABEL).map(r=>chipBtn('plChip','regions',r,REGION_LABEL[r],p.regions.includes(r))).join('')+'</div>';
   }
@@ -4688,7 +4693,7 @@ function plSection(){
   h+='<div class="fields">'+inp('pl-date','Anderer Tag',p.date,'type="date" data-chg="plIn"')+(b?sel('pl-tpl','Andere Einheit',b.templates.map(x=>[x.id, x.id+' – '+x.name]), pin.tpl||'', 'data-chg="plIn"'):'')+'</div>';
   h+='</details></div>';
   if(due.doneToday) return h;
-  if(p.readiness==null) return h;
+  if(p.readiness==null) return t ? h.slice(0,-6)+'<p class="small muted" style="margin:10px 0 0">Wähl deine Readiness – dann stellt AOS die Einheit zusammen und zeigt den Start-Button.</p></div>' : h;   // h endet mit </div> der Karte
   return h+plPreview(plBuild(pin));
 }
 
