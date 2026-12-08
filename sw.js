@@ -1,6 +1,6 @@
 /* AOS Service Worker – speichert nur die App-Dateien für den Offline-Start.
    Daten (Supabase, Lebensmitteldatenbanken) laufen nicht über den Service Worker: fremde Adressen werden nicht zwischengespeichert. */
-const CACHE = 'aos-aee053beb81b';
+const CACHE = 'aos-15f79652f61c';
 // Übungsbilder: eigener Speicher, der App-Updates überdauert (Bilder ändern sich nicht). Gespeichert wird beim ersten Anzeigen.
 const IMG_CACHE = 'aosimg-v1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './img/tiger.png?v=1', './img/t.png?v=1'];
