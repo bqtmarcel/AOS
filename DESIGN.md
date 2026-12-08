@@ -249,6 +249,20 @@ Weich gerundete Rechtecke: Markierungen und Balken 4 px (`--r-xs`), Badges 6 px 
 ### Tageskarte mit Countdown (Signature)
 Große Karte mit Lichtkegel oben links: Datum und Phase klein, Tagestitel groß, darunter Countdown zum Kickoff als große Zahl und das Motto. Der emotionale Anker der App.
 
+## Motion
+
+Bewegung bestätigt, sie unterhält nicht: kurz, gleich für alle Reiter, nur `transform` und `opacity`. Grundlage: emil-design-eng, als reines CSS/Web Animations API (keine Library). Seit 08.12.2026.
+
+- **Tokens** (`:root`): `--ease-out` cubic-bezier(.23,1,.32,1) für alles, was erscheint oder nachgibt; `--ease-io` cubic-bezier(.77,0,.175,1) für Bewegung auf der Fläche (Diagrammlinie, Phasenbalken); `--d-press` 140 ms, `--d-ui` 200 ms, `--d-in` 260 ms. Nie `ease-in`, nie `transition: all`.
+- **Drücken:** Buttons und Chips scale .98, Tab-Symbole und Wochentage .94 (kleine Ziele). Textlinks und Aufklapp-Köpfe werden kurz blasser statt kleiner. Hover nur mit Maus (`@media (hover:hover) and (pointer:fine)`).
+- **Reiterwechsel:** Inhalt blendet gestaffelt von unten ein (10 px, 280 ms, Abstände 35 → 15 ms, höchstens 7 Blöcke), der aktive Tab rastet ein. Nur beim Wechsel, nie beim Neuzeichnen nach einer Eingabe.
+- **Auswahl:** gewählter Chip (Readiness, Beschwerden, Ort, Tage …) rastet mit kurzem Nachfedern ein (scale .93 → 1, 240 ms).
+- **Aufklappen:** Plus wird zu Minus (gezeichnet), Inhalt gleitet 4 px herein; Planphasen-Pfeil dreht sich. Nur wenn selbst getippt.
+- **Daten:** Diagrammlinien zeichnen sich (650 ms), Punkte folgen, Balken wachsen aus der Grundlinie, Phasenbalken deckt sich von links auf – beim Reiterwechsel und beim Aufklappen.
+- **Schichten:** Dialog 220 ms aus scale .96, Meldung und Pausentimer fahren von unten ein und gehen schneller als sie kommen. Pausen-Fortschritt läuft gleichmäßig.
+- **Abschluss „Finish strong“:** der einzige Moment mit Inszenierung – Krallen ziehen sich nacheinander, Text folgt.
+- **Bewegung reduzieren:** nur sanftes Einblenden, keine Verschiebung, kein Skalieren.
+
 ## Do's and Don'ts
 
 ### Do:

@@ -553,6 +553,61 @@ main>h1+*{margin-top:0}
 #syncwarn:empty{display:none}
 #syncwarn .note{margin:0 0 16px}
 .section .note,.ex .note,dialog .note{margin:8px 0}
+/* ===== Feinschliff Bewegung (08.12.2026, emil-design-eng): ein gemeinsames Bewegungsvokabular für alle Reiter =====
+   Kurz und knackig fürs Gym: Drücken 140 ms, kleine Wechsel 200 ms, Einblenden 260–280 ms, Dialoge 220 ms. Nur transform/opacity. */
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-io:cubic-bezier(.77,0,.175,1);--d-press:140ms;--d-ui:200ms;--d-in:260ms}
+/* Drücken: alles Antippbare gibt sofort nach (DESIGN: scale .98), kleine Ziele etwas deutlicher */
+button,.btn{transition:transform var(--d-press) var(--ease-out),border-color .15s ease,background-color .15s ease,color .15s ease,opacity .15s ease}
+button:not(.primary):hover{border-color:rgba(255,255,255,.1)} nav.tabs button:hover{color:var(--muted)} nav.tabs button[aria-current="page"]:hover{color:#fff}   /* am iPhone kein „klebendes“ Hover */
+@media (hover:hover) and (pointer:fine){button:not(.primary):hover{border-color:var(--line3)} nav.tabs button:not([aria-current="page"]):hover{color:var(--text)}}
+nav.tabs button:active{transform:scale(.94)}
+.weekstrip .day[data-act]{transition:transform var(--d-press) var(--ease-out),background-color .15s ease}
+.weekstrip .day[data-act]:active{transform:scale(.94)}
+.weekstrip .day[data-act]:not(.today):active{background:var(--surface2)}
+button.link:active,button.term:active,.ph-name:active{transform:none;opacity:.6}
+.ph-name{transition:opacity var(--d-press) ease}
+details:not(.pdet)>summary{transition:opacity var(--d-press) ease}
+details:not(.pdet)>summary:active{opacity:.6}
+/* Felder: Fokus gleitet statt springt */
+input,select,textarea{transition:border-color .15s ease,box-shadow .15s ease}
+/* Aufklappen: Plus wird zu Minus (gezeichnet statt Zeichenwechsel) */
+details summary::before,details[open]>summary::before{content:'';width:16px;height:12px;flex:none;vertical-align:-1px;color:var(--text);
+  background:linear-gradient(currentColor,currentColor) 0 50%/10px 1.5px no-repeat,linear-gradient(currentColor,currentColor) 4.25px 50%/1.5px 10px no-repeat;
+  transition:background-size var(--d-ui) var(--ease-out)}
+details[open]>summary::before{background-size:10px 1.5px,1.5px 0}
+.pdet>summary::before{vertical-align:0}
+/* Planphasen: gleicher Pfeil, aufgeklappt gedreht */
+.ph-chev{display:inline-block;transition:transform var(--d-ui) var(--ease-out)}
+.ph-name[aria-expanded="true"] .ph-chev{transform:rotate(90deg)}
+/* Diagramme: Balken wachsen aus der Grundlinie */
+.goal-bar i,.mb-bar i{transform-origin:left center}
+.chart rect{transform-box:fill-box;transform-origin:50% 100%}
+/* Dialog und Meldung: kommen weich, nicht aus dem Nichts */
+dialog[open]{animation:dlg-in 220ms var(--ease-out)}
+dialog[open]::backdrop{animation:fade-in 220ms ease}
+@keyframes dlg-in{from{opacity:0;transform:scale(.96) translateY(6px)}}
+@keyframes fade-in{from{opacity:0}}
+.toast{animation:toast-in var(--d-in) var(--ease-out);transition:opacity 180ms ease,translate 180ms ease}
+.toast.out{opacity:0;translate:0 6px}
+@keyframes toast-in{from{opacity:0;translate:0 10px}}
+/* Pausentimer: fährt von unten ein, Fortschritt läuft gleichmäßig statt in Sekundensprüngen */
+#rest-bar{animation:rest-in 280ms var(--ease-out)}
+@keyframes rest-in{from{opacity:0;translate:0 16px}}
+#rest-bar i{transition:width 1s linear}
+#rest-bar.go{transition:background-color .2s ease}
+/* Einheit beendet: der seltene Moment darf etwas feiern – Krallen ziehen sich, Text kommt nach */
+.fin{animation:fade-in 240ms ease;background:radial-gradient(80% 60% at 50% 40%,rgba(60,64,70,.55),rgba(60,64,70,0) 70%),rgba(10,11,12,.95);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}   /* Einheit dahinter bleibt unlesbar, Text davor klar */
+.fin .claw path{stroke-dasharray:60;stroke-dashoffset:60;animation:claw-draw 420ms var(--ease-out) forwards}
+.fin .claw path:nth-child(2){animation-delay:90ms}.fin .claw path:nth-child(3){animation-delay:170ms}
+.fin h1,.fin p,.fin .chips10,.fin>button{animation:rise 360ms var(--ease-out) both}
+.fin h1{animation-delay:220ms}.fin p{animation-delay:280ms}.fin .chips10{animation-delay:330ms}.fin>button{animation-delay:370ms}
+@keyframes claw-draw{to{stroke-dashoffset:0}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){
+  dialog[open],.toast,#rest-bar,.fin h1,.fin p,.fin .chips10,.fin>button{animation:fade-in 160ms ease both;animation-delay:0s}
+  .fin .claw path{animation:none;stroke-dashoffset:0}
+  button:active,nav.tabs button:active,.weekstrip .day[data-act]:active{transform:none}
+}
 @media (prefers-reduced-motion:reduce){button.primary::after{animation:none;display:none}}
 @media (prefers-reduced-motion:reduce){.brand .b-cur,#rest-bar.alarm{animation:none} *{transition:none!important}}
 @media (prefers-reduced-transparency:reduce){header.top,nav.tabs,#rest-bar{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:var(--surface)!important}}
@@ -1059,7 +1114,7 @@ const TERMS={
 function term(k,label){ const t=TERMS[k]; const l=label||t[0]; return '<button class="term" data-act="term" data-k="'+k+'" aria-label="'+esc(l)+' – Erklärung">'+esc(l)+'<span class="term-i" aria-hidden="true">i</span></button>'; }
 ACT.term = el=>{ const t=TERMS[el.dataset.k]; if(t) openDlg(t[0],'<p>'+esc(t[1])+'</p>','<button data-act="closeDlg">Verstanden</button>'); };
 function capBadge(s){ const c=s&&s.planner?s.planner.cap:null; return c!=null?'<span class="cap" title="RPE-Obergrenze laut Plan">RPE ≤ '+fmtNum(c)+'</span>':''; }
-function toast(msg){ document.querySelectorAll('.toast').forEach(x=>x.remove()); const t=document.createElement('div'); t.className='toast'; t.setAttribute('role','status'); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),3200); }
+function toast(msg){ document.querySelectorAll('.toast').forEach(x=>x.remove()); const t=document.createElement('div'); t.className='toast'; t.setAttribute('role','status'); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>{ t.classList.add('out'); setTimeout(()=>t.remove(),200); },3200); }
 
 /* ---------- Dialog ---------- */
 function openDlg(title, body, foot){
@@ -1114,7 +1169,7 @@ document.addEventListener('keydown', e=>{ if((e.key==='Enter'||e.key===' ') && e
 ACT.go = el=>{ ui.view=el.dataset.view;
   if(ui.view==='training') ui.logHidden=false;
   else if(!isLive()){ ui.sessionId=null; ui.draft=null; }   // eine laufende Einheit bleibt offen
-  location.hash=ui.view; render(); window.scrollTo(0,0); };
+  location.hash=ui.view; render(); window.scrollTo(0,0); moEnter(); };
 window.addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(h && h!==ui.view && (teamViews().some(v=>v[0]===h))){ ui.view=h; render(); } });
 
 /* ---------- Übersicht ---------- */
@@ -1135,6 +1190,39 @@ document.addEventListener('click', e=>{
   const t=e.target.closest('[data-act]'); if(!t) return;
   const f=ACT[t.dataset.act]; if(f){ e.preventDefault(); f(t,e); }
 });
+/* ---------- Bewegung (Feinschliff 08.12.2026): Reiterwechsel, Auswahl, Aufklappen, Diagramme ----------
+   Nur Web Animations API (kein Paket). Läuft nur bei Nutzeraktionen, nie bei jedem Neuzeichnen; bei „Bewegung reduzieren“ nur sanftes Einblenden. */
+const MO={ rm:window.matchMedia('(prefers-reduced-motion: reduce)'), out:'cubic-bezier(.23,1,.32,1)', io:'cubic-bezier(.77,0,.175,1)', sum:null, sumT:0 };
+function moAnim(el,k,o){ try{ return el.animate(k,o); }catch(e){ return null; } }
+function moShown(el){ return !!(el && el.getClientRects().length); }
+/* Diagramme zeichnen sich, Balken wachsen – nur für sichtbare Elemente */
+function moDraw(root){ if(!root || MO.rm.matches) return;
+  root.querySelectorAll('.chart polyline.ln').forEach(pl=>{ if(!moShown(pl)) return; let L=0; try{ L=pl.getTotalLength(); }catch(e){} if(!L) return;
+    pl.style.strokeDasharray=L; const a=moAnim(pl,[{strokeDashoffset:L},{strokeDashoffset:0}],{duration:650,easing:MO.io});
+    if(a) a.onfinish=a.oncancel=()=>{ pl.style.strokeDasharray=''; }; else pl.style.strokeDasharray=''; });
+  root.querySelectorAll('.chart circle').forEach(c=>{ if(moShown(c)) moAnim(c,[{opacity:0},{opacity:1}],{duration:200,delay:450,easing:'ease',fill:'backwards'}); });
+  root.querySelectorAll('.chart rect.bar-gym,.chart rect.bar-field').forEach((r,i)=>{ if(moShown(r)) moAnim(r,[{transform:'scaleY(0)'},{transform:'scaleY(1)'}],{duration:420,delay:Math.min(i*18,220),easing:MO.out,fill:'backwards'}); });
+  root.querySelectorAll('.goal-bar i,.mb-bar i').forEach((b,i)=>{ if(moShown(b)) moAnim(b,[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:520,delay:80+Math.min(i*40,200),easing:MO.out,fill:'backwards'}); });
+  root.querySelectorAll('.ph-bar').forEach(b=>{ if(moShown(b)) moAnim(b,[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],{duration:560,delay:60,easing:MO.io,fill:'backwards'}); });
+}
+/* Reiterwechsel: Inhalt kommt gestaffelt von unten, aktiver Tab rastet ein */
+function moEnter(){ const m=document.getElementById('main'); if(!m) return;
+  const kids=[...m.children].filter(moShown).slice(0,7), D=[0,35,65,90,110,125,140];
+  kids.forEach((k,i)=> MO.rm.matches ? moAnim(k,[{opacity:0},{opacity:1}],{duration:160,easing:'ease'})
+    : moAnim(k,[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:280,delay:D[i],easing:MO.out,fill:'backwards'}));
+  const a=document.querySelector('#nav [aria-current="page"]'); if(a && !MO.rm.matches) moAnim(a,[{transform:'scale(.9)',opacity:.6},{transform:'none',opacity:1}],{duration:200,easing:MO.out});
+  moDraw(m); }
+/* Auswahl (Chips, Readiness, Tage): die neu gewählte Option rastet sichtbar ein – auch wenn die Ansicht neu gezeichnet wurde */
+document.addEventListener('click', e=>{ const t=e.target.closest('[data-act]'); if(!t || MO.rm.matches) return;
+  const ds=Object.entries(t.dataset), sel='[data-act="'+CSS.escape(t.dataset.act)+'"]';
+  requestAnimationFrame(()=>{ const c=[...document.querySelectorAll(sel)].find(x=>ds.every(([k,v])=>x.dataset[k]===v));
+    if(c && c.getAttribute('aria-pressed')==='true') moAnim(c,[{transform:'scale(.93)'},{transform:'scale(1)'}],{duration:240,easing:MO.out}); }); });
+/* Aufklappen: Inhalt gleitet herein; nur wenn der Athlet selbst getippt hat (nicht beim Neuzeichnen offener Bereiche) */
+document.addEventListener('click', e=>{ const s=e.target.closest('summary'); if(s){ MO.sum=s.parentElement; MO.sumT=Date.now(); } }, true);
+document.addEventListener('toggle', e=>{ const d=e.target; if(!(d instanceof HTMLDetailsElement) || !d.open || d!==MO.sum || Date.now()-MO.sumT>600) return; MO.sum=null;
+  [...d.children].filter(x=>x.tagName!=='SUMMARY' && moShown(x)).forEach((x,i)=> MO.rm.matches ? moAnim(x,[{opacity:0},{opacity:1}],{duration:140,easing:'ease'})
+    : moAnim(x,[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:220,delay:Math.min(i*25,100),easing:MO.out,fill:'backwards'}));
+  moDraw(d); }, true);
 document.addEventListener('change', e=>{
   const t=e.target.closest('[data-chg]'); if(t && CHG[t.dataset.chg]) CHG[t.dataset.chg](t,e);
 });
@@ -4216,7 +4304,7 @@ function viewPlan(){
     const cur=today>=ph.start && today<=ph.end; const w=Math.round((daysBetween(ph.start,ph.end)+1)/7);
     const pb=P.blocks.find(b=>b.phase===ph.id); const cap=pb?plCap(pb):(ph.rpe_cap||[]).slice(-1)[0];
     const sel=!!ui.planBlock && ui.planBlock===(pb&&pb.id);
-    const nm=pb?'<button class="ph-name" data-act="plShowBlock" data-id="'+esc(pb.id)+'" aria-expanded="'+sel+'"><strong>'+esc(ph.name)+'</strong><span class="ph-chev" aria-hidden="true">'+(sel?'▾':'›')+'</span></button>':'<strong>'+esc(ph.name)+'</strong>';
+    const nm=pb?'<button class="ph-name" data-act="plShowBlock" data-id="'+esc(pb.id)+'" aria-expanded="'+sel+'"><strong>'+esc(ph.name)+'</strong><span class="ph-chev" aria-hidden="true">›</span></button>':'<strong>'+esc(ph.name)+'</strong>';
     const tags=(cur?badge('aktuell','ok')+' ':'')+(pb?(pb.auto?'':badge('fester Plan','ok')):badge('offen','warn'));   // alle Phasen plant AOS – „automatisch“ nicht extra kennzeichnen
     return '<div class="ph-row'+(sel?' sel':'')+'"><div class="ph-top">'+nm+'<span class="ph-tags">'+tags+'</span></div>'+
       '<div class="small muted ph-meta"><span>'+fmtDate(ph.start).slice(0,6)+' – '+fmtDate(ph.end).slice(0,6)+'</span><span>'+w+' Wochen</span>'+(cap!=null?'<span>RPE ≤ '+fmtNum(cap)+'</span>':'')+'</div></div>'; }).join('')+'</div><p class="small muted">Tipp auf eine Phase zum Öffnen oder Schließen.</p>';
