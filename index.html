@@ -3202,9 +3202,33 @@ function plStartEst(exId, block, date){ const r=START_EST[exId]; if(!r) return n
 const RPE_PCT=[1,0.955,0.922,0.892,0.863,0.837,0.811,0.786,0.762,0.739,0.707,0.68,0.653,0.626,0.6];
 function pctRM(reps, rpe){ const eff=Math.max(1, reps+(10-rpe)); const i=Math.floor(eff)-1, f=eff-Math.floor(eff);
   const a=RPE_PCT[Math.min(i,RPE_PCT.length-1)], b=RPE_PCT[Math.min(i+1,RPE_PCT.length-1)]; return a+(b-a)*f; }
-function plE1RM(exId, beforeDate){ const H=plHistory(exId, beforeDate).slice(0,3); let best=null;
+/* Persönliches Wdh-Profil (Sessionplaner 6.4a, Modell „k-modified Epley“ aus STMr, Jovanović, MIT – nur die Formel übernommen):
+   %1RM = 1 / (k·(nRM−1) + 1), nRM = Wdh + Wdh in Reserve. Die RPE-Tabelle entspricht k ≈ 0,0402.
+   k je Übung aus eigenen Arbeitssätzen: 1/kg = 1/1RM + (k/1RM)·(nRM−1) → lineare Regression, k = Steigung ÷ Achsenabschnitt.
+   Nur Sätze der letzten 8 Wochen mit RPE ≥ 7 und nRM 1–12; mindestens 6 Sätze aus 3 Einheiten und nRM-Spanne ≥ 3.
+   k wird zur Tabelle hin gezogen (wie 8 Tabellen-Sätze) und auf 0,025–0,065 begrenzt. Ohne Profil gilt die Tabelle unverändert.
+   Ranglisten und Trendauswertungen bleiben bei der Tabelle (gleicher Maßstab für alle). */
+const RMP={ kStd:0.0402, kMin:0.025, kMax:0.065, prior:8, minSets:6, minSess:3, minSpan:3, days:56, rpeMin:7 };
+function rmProfile(exId, beforeDate){ const from=addDays(beforeDate||todayISO(), -RMP.days); const pts=[], sess=new Set();
+  plHistory(exId, beforeDate).filter(h=>h.date>=from).forEach(h=>workSets(h.le).forEach(x=>{
+    if(!(x.kg>0)||x.reps==null||x.rpe==null||x.rpe<RMP.rpeMin||x.rpe>10) return; const n=x.reps+(10-x.rpe); if(n<1||n>12) return;
+    pts.push([n-1, 1/x.kg]); sess.add(h.date); }));
+  if(pts.length<RMP.minSets || sess.size<RMP.minSess) return null;
+  const xs=pts.map(p=>p[0]); if(Math.max(...xs)-Math.min(...xs)<RMP.minSpan) return null;
+  const mx=xs.reduce((a,b)=>a+b,0)/xs.length, my=pts.reduce((a,p)=>a+p[1],0)/pts.length;
+  let sxy=0, sxx=0; pts.forEach(([x,y])=>{ sxy+=(x-mx)*(y-my); sxx+=(x-mx)*(x-mx); });
+  const b=sxy/sxx, a=my-b*mx; if(!(a>0) || !(b>0)) return null;
+  const kFit=b/a, k=Math.min(RMP.kMax, Math.max(RMP.kMin, (kFit*pts.length+RMP.kStd*RMP.prior)/(pts.length+RMP.prior)));
+  return { k, kFit, n:pts.length, sessions:sess.size }; }
+function rmModel(k, eff){ return 1/(k*(eff-1)+1); }
+/* %1RM mit persönlichem Profil: Tabellenwert × (Profil ÷ Standard) – bei k = kStd exakt die Tabelle */
+function pctRMp(reps, rpe, prof){ const t=pctRM(reps, rpe); if(!prof) return t; const eff=Math.max(1, reps+(10-rpe));
+  return t*rmModel(prof.k, eff)/rmModel(RMP.kStd, eff); }
+function rmProfileTxt(prof){ if(!prof) return ''; const d=prof.k/RMP.kStd-1; if(Math.abs(d)<0.05) return ' Dein Wdh-Profil ('+prof.n+' Sätze) entspricht der Standardtabelle.';
+  return ' Dein Wdh-Profil ('+prof.n+' Sätze aus '+prof.sessions+' Einheiten): Du verlierst bei mehr Wdh '+(d>0?'schneller':'langsamer')+' Kraft als üblich – Last entsprechend angepasst.'; }
+function plE1RM(exId, beforeDate){ const H=plHistory(exId, beforeDate).slice(0,3); let best=null; const prof=rmProfile(exId, beforeDate);
   H.forEach(h=>workSets(h.le).forEach(x=>{ if(x.kg==null||x.reps==null||x.rpe==null||x.rpe<6||x.reps<1||x.reps>12) return;
-    const e=x.kg/pctRM(x.reps,x.rpe); if(!best||e>best.kg) best={ kg:e, date:h.date, set:x }; }));
+    const e=x.kg/pctRMp(x.reps,x.rpe,prof); if(!best||e>best.kg) best={ kg:e, date:h.date, set:x, prof }; }));
   return best; }
 
 /* Ohne Trainingsprotokoll: geschätztes 1RM aus dem letzten passenden Krafttest (Wdh + RPE; ohne RPE gilt 9).
@@ -3254,8 +3278,9 @@ function plLoad(slot, exId, ctx){
   // Wochenwelle: Last aus e1RM und Ziel-RPE der Woche (6.4)
   if(m==='wave' && ctx.reps!=null){ let e=plE1RM(exId, ctx.date)||plTestE1RM(exId, ctx.date);
     if(!e && START_EST[exId]){ const [ref,f]=START_EST[exId]; const b0=plE1RM(ref, ctx.date)||plTestE1RM(ref, ctx.date); if(b0) e={ kg:b0.kg*f, date:b0.date, set:b0.set, test:b0.test, old:b0.old, from:(REF.exMap[ref]||{}).name_de||ref, f }; } const trpe=(slot.rpe_wave||{})[ctx.week]!=null ? slot.rpe_wave[ctx.week] : cap;
-    if(e && trpe!=null){ let kg=roundDown(e.kg*pctRM(ctx.reps, trpe), inc); const lastTop=last?topKg(last.le):null;
-      out.reasons.push('Wochenwelle: '+ctx.reps+' Wdh @ RPE '+fmtNum(trpe)+' ≈ '+Math.round(pctRM(ctx.reps,trpe)*100)+' % vom geschätzten 1RM '+fmtNum(Math.round(e.kg*2)/2)+' kg'+(e.from?' (abgeleitet: '+e.from+' × '+fmtNum(e.f)+', ':' (')+(e.test?'Test „'+e.test+'“ vom '+fmtDate(e.date)+(e.old?', −5 %, weil älter als 3 Wochen':''):fmtDate(e.date)+': '+fmtNum(e.set.kg)+' kg × '+e.set.reps+' @'+fmtNum(e.set.rpe))+').');
+    if(e && trpe!=null){ const prof=e.from?null:rmProfile(exId, ctx.date), pc=pctRMp(ctx.reps, trpe, prof); let kg=roundDown(e.kg*pc, inc); const lastTop=last?topKg(last.le):null;
+      out.reasons.push('Wochenwelle: '+ctx.reps+' Wdh @ RPE '+fmtNum(trpe)+' ≈ '+Math.round(pc*100)+' % vom geschätzten 1RM '+fmtNum(Math.round(e.kg*2)/2)+' kg'+(e.from?' (abgeleitet: '+e.from+' × '+fmtNum(e.f)+', ':' (')+(e.test?'Test „'+e.test+'“ vom '+fmtDate(e.date)+(e.old?', −5 %, weil älter als 3 Wochen':''):fmtDate(e.date)+': '+fmtNum(e.set.kg)+' kg × '+e.set.reps+' @'+fmtNum(e.set.rpe))+').');
+      if(prof) out.reasons.push(rmProfileTxt(prof).trim());
       if(ctx.noIncrease && lastTop!=null && kg>lastTop){ kg=lastTop; out.reasons.push('Heute keine höhere Last als zuletzt ('+ctx.noIncrease+').'); }
       out.kg=kg;
       if(ctx.readiness===2 && slot.role==='main'){ const k=roundDown(kg*0.95, inc); if(k<kg){ out.kg=k; out.decrease=true; out.reasons.push('Readiness 2 → Hauptlast ca. −5 %.'); } }
