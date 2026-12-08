@@ -30,7 +30,7 @@ JS = """([plan, ex])=>{
   const D=REF.plan.rules.referenzen.combine.gruppen.RB; const L=athLevel();
   out.level=L.id; out.pE=refPct(D.forty_s,4.95,true,1); out.pL=refPct(D.forty_s,4.95,true,L.sprint);
   out.bE=refPct(D.broad_jump_cm,265,false,1); out.bL=refPct(D.broad_jump_cm,265,false,L.sprung);
-  S.profile.level='nfl'; out.pNfl=refPct(D.forty_s,4.95,true,athLevel().sprint); S.profile.level=null;
+  S.profile.level='nfl'; out.fixed=athLevel().id; S.profile.level=null; out.noChoice=!/apLevel|Spielniveau/.test(athleteSection());
   // Sprintprofil: antrittsschwach (MSS 9, τ 1,4 → F0/V0 ≈ 0,71)
   S.tests.push({id:'t3',name:'40 yd mit Zwischenzeiten',category:'Sprint',date:addDays(T,-4),value:null,unit:'s',
     splits:[9.144,18.288,36.576].map(d=>({m:d,s:Math.round(sprintTime(9,1.4,d)*100)/100}))});
@@ -49,7 +49,7 @@ JS = """([plan, ex])=>{
   S.sessions=[sess(addDays(T,-20))]; out.re1=(returnMode(T)||{}).week||0;
   const bk=plCurrentBlock(T); const P=bk?plBuild(Object.assign(plDefaults(),{ date:T, tpl:bk.templates[0].id, readiness:3 })):null;
   out.reNote=!!(P && !P.error && P.notes.some(n=>/Wiedereinstieg/.test(n))); out.reErr=P&&P.error||null;
-  out.reIrv=P&&P.items?P.items.every(x=>{ const r=repMin(String(x.reps)); const m=String(x.rpe||'').match(/[\d,]+(?=\s*$)/); const pr=m?num(m[0]):null; if(!r||pr==null||x.sets<=1) return true; return x.sets*r*pctRM(r,pr)<=(x.ex.pattern==='olympic'?25:30)+1e-9; }):false;
+  out.reIrv=P&&P.items?P.items.every(x=>{ const r=repMin(String(x.reps)); const m=String(x.rpe||'').match(/[\\d,]+(?=\\s*$)/); const pr=m?num(m[0]):null; if(!r||pr==null||x.sets<=1) return true; return x.sets*r*pctRM(r,pr)<=(x.ex.pattern==='olympic'?25:30)+1e-9; }):false;
   S.sessions=[sess(addDays(T,-40)),sess(addDays(T,-9))]; out.re2=(returnMode(T)||{}).week||0;
   S.sessions=[sess(addDays(T,-10)),sess(addDays(T,-3))]; out.re0=(returnMode(T)||{}).week||0;
   out.reLim=returnMode(addDays(T,0))===null;
@@ -64,10 +64,11 @@ async def main():
         await b.close()
     print(json.dumps(r, ensure_ascii=False))
     checks = [
-        ('Standard-Niveau ist Amateur', r['level'] == 'amateur'),
+        ('Niveau ist Amateur', r['level'] == 'amateur'),
         ('40 yd 4,95 s gegen Combine-RB: unteres Ende', r['pE'] <= 10),
         ('Niveau-Abgleich hebt die Einordnung (nicht 1:1)', r['pL'] > r['pE'] + 20),
-        ('Niveau NFL = keine Umrechnung', r['pNfl'] == r['pE']),
+        ('Niveau bleibt Amateur, auch wenn im Profil etwas anderes steht', r['fixed'] == 'amateur'),
+        ('Keine Niveau-Auswahl im Profil', r['noChoice']),
         ('Broad Jump: Amateur-Einordnung höher als Combine', r['bL'] > r['bE']),
         ('Sprintprofil erkennt Antrittsschwäche', r['sp']['typ'] == 'kraft' and abs(r['sp']['MSS'] - 9) < 0.2),
         ('Sprungprofil berechnet', r['jp']['typ'] in ('kraft', 'tempo', 'ausgewogen') and r['jp']['F0'] > 0 and r['jp']['V0'] > 0),
