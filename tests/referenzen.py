@@ -43,7 +43,7 @@ JS = """([plan, ex])=>{
   const C=tpContext(); out.prefField=(C.pref.field||[])[0]; out.notes=C.notes.filter(n=>/profil/i.test(n)).length;
   apReplan(); const after=sets(); out.setsBefore=before; out.setsAfter=after; out.sameDose = after.every((v,i)=>v<=before[i]); out.pickChanged = picks()!==pickBefore;
   // Anzeige
-  ui.profOpen={'v-ref':true}; const h=refSection(); out.section=/Einordnung/.test(h) && /nie als Ziel/.test(h) && /Sprintprofil/.test(h);
+  ui.view='tests'; out.section=!/Einordnung &amp; Profile|Einordnung & Profile/.test(viewTests());
   // Wiedereinstieg: letzte Einheit vor 20 Tagen → heute Woche 1; Einheit vor 3 Tagen nach 20 Tagen Pause → Woche 1, vor 9 Tagen → Woche 2
   const sess=d=>({id:uid('s'),status:'absolviert',plannedDate:d,createdAt:d+'T10:00:00Z',log:{exercises:[]},plan:[]});
   S.sessions=[sess(addDays(T,-20))]; out.re1=(returnMode(T)||{}).week||0;
@@ -76,7 +76,7 @@ async def main():
         ('Profil steht in den Planhinweisen', r['notes'] >= 1),
         ('Nie mehr Sätze durch das Profil (nur Reihenfolge)', r['sameDose']),
         ('Profil ändert die Übungswahl', r['pickChanged']),
-        ('Anzeige mit Hinweis „nie als Ziel“', r['section']),
+        ('Bereich „Einordnung & Profile“ nicht im Verlauf', r['section']),
         ('Wiedereinstieg: nach 20 Tagen Pause Woche 1', r['re1'] == 1),
         ('Wiedereinstieg: 9 Tage nach Rückkehr Woche 2', r['re2'] == 2),
         ('Kein Wiedereinstieg ohne lange Pause', r['re0'] == 0),

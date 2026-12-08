@@ -1650,7 +1650,6 @@ function viewTests(){
   const lastT=S.tests.filter(t=>t.date&&t.value!=null).slice().sort((a,b)=>a.date<b.date?1:-1)[0];
   h+=pdet('v-tests','Testergebnisse',(names.length===1?'1 Test':names.length+' Tests')+(lastT?' · zuletzt '+lastT.name+' '+fmtNum(lastT.value)+(lastT.unit?' '+lastT.unit:'')+testDelta(lastT):''),tb);
   h+=goalsH;
-  h+=refSection();
   // Trainingsverlauf
   const logs=loggedSessions(), nLog=logs.length;
   h+=pdet('v-prog','Einheiten',(nLog===1?'1 Einheit':nLog+' Einheiten')+(nLog?' · zuletzt '+fmtDateShort(sessionDate(logs[nLog-1])):''),trainingProgress());
