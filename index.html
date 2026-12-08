@@ -1180,6 +1180,8 @@ function latestTest(name){ if(!name) return null; const l=S.tests.filter(t=>t.na
 function testValueText(t){
   let s = t.value!=null ? fmtNum(t.value)+' '+t.unit : '';
   if(t.reps) s+=' × '+t.reps;
+  if(t.loadKg) s+=' · +'+fmtNum(t.loadKg)+' kg';
+  if(Array.isArray(t.splits)&&t.splits.length) s+=' · '+t.splits.length+' Zwischenzeiten';
   if(t.detail) s+=(s?' · ':'')+t.detail;
   if(t.rpe!=null) s+=' @RPE '+fmtNum(t.rpe);
   return s||'—';
@@ -1648,6 +1650,7 @@ function viewTests(){
   const lastT=S.tests.filter(t=>t.date&&t.value!=null).slice().sort((a,b)=>a.date<b.date?1:-1)[0];
   h+=pdet('v-tests','Testergebnisse',(names.length===1?'1 Test':names.length+' Tests')+(lastT?' · zuletzt '+lastT.name+' '+fmtNum(lastT.value)+(lastT.unit?' '+lastT.unit:'')+testDelta(lastT):''),tb);
   h+=goalsH;
+  h+=refSection();
   // Trainingsverlauf
   const logs=loggedSessions(), nLog=logs.length;
   h+=pdet('v-prog','Einheiten',(nLog===1?'1 Einheit':nLog+' Einheiten')+(nLog?' · zuletzt '+fmtDateShort(sessionDate(logs[nLog-1])):''),trainingProgress());
@@ -1769,6 +1772,8 @@ ACT.editTest = el=>{
     '<div class="fields">'+sel('t-cat','Kategorie',TEST_CATS.map(c=>[c,c]),d.category)+inp('t-date','Datum',d.date||'','type="date"')+'</div>'+
     '<div class="fields">'+inp('t-val','Messwert',fmtNum(d.value),'inputmode="decimal"')+inp('t-unit','Einheit',d.unit,'placeholder="kg, cm, s, Wdh …"')+inp('t-reps','Wdh (bei Kraft, optional)',d.reps,'inputmode="numeric"')+inp('t-rpe','RPE (optional)',fmtNum(d.rpe),'inputmode="decimal"')+'</div>'+
     inp('t-detail','Detail (optional)',d.detail,'placeholder="z. B. 5 / 5 / 3 Wdh"')+
+    '<div class="fields">'+inp('t-splits','Zwischenzeiten (Sprint, optional)',(d.splits||[]).map(x=>fmtNum(x.m)+' m '+fmtNum(x.s)).join('; '),'placeholder="z. B. 10 yd 1,75; 20 yd 2,9; 40 yd 5,0"')+inp('t-load','Zusatzlast kg (Sprung, optional)',fmtNum(d.loadKg),'inputmode="decimal"')+'</div>'+
+    '<p class="small muted">Mit mind. 3 Zwischenzeiten berechnet AOS dein Sprintprofil, mit Squat Jumps unter 2 Lasten dein Sprungprofil. Sprunghöhe z. B. per Video mit einer Sprung-App messen.</p>'+
     ta('t-cond','Testbedingungen',d.conditions,'placeholder="z. B. Halle, Turnschuhe, handgestoppt, nach Aufwärmen"')+ta('t-note','Notiz',d.note)+
     '<p class="small muted">Fehlende Angaben bleiben leer und werden als unvollständig markiert.</p>';
   openDlg(t?'Testergebnis bearbeiten':'Testergebnis erfassen', body,
@@ -1778,10 +1783,14 @@ ACT.saveTest = el=>{
   const name=val('t-name'); if(!name){ toast('Bitte einen Testnamen eingeben.'); return; }
   const v=val('t-val'), r=val('t-reps'), rp=val('t-rpe');
   if((v&&num(v)==null)||(rp&&num(rp)==null)||(r&&!/^\d+$/.test(r))){ toast('Messwert, Wdh und RPE müssen Zahlen sein.'); return; }
+  const spT=val('t-splits'), spl=spT?parseSplits(spT):[], ld=val('t-load');
+  if(spT && !spl.length){ toast('Zwischenzeiten bitte als „Strecke Zeit“, z. B. 10 yd 1,75; 20 yd 2,9.'); return; }
+  if(ld && num(ld)==null){ toast('Zusatzlast muss eine Zahl sein.'); return; }
   if(!v && !val('t-detail')){ toast('Bitte einen Messwert oder ein Detail eintragen.'); return; }
   let t=el.dataset.id?S.tests.find(x=>x.id===el.dataset.id):null;
   if(!t){ t={id:uid('test'),source:'eingabe',createdAt:new Date().toISOString()}; S.tests.push(t); }
   Object.assign(t,{name,category:val('t-cat'),date:val('t-date')||null,value:num(v),unit:val('t-unit'),reps:r?parseInt(r,10):null,rpe:num(rp),detail:val('t-detail'),conditions:val('t-cond'),note:val('t-note')});
+  if(spl.length) t.splits=spl; else delete t.splits; if(ld) t.loadKg=num(ld); else delete t.loadKg;
   save(); closeDlg(); render();
 };
 ACT.delTest = el=>{ const id=el.dataset.id; confirmDlg('Testergebnis löschen?','Diese Messung wird endgültig entfernt.','Löschen',()=>{ S.tests=S.tests.filter(x=>x.id!==id); save(); render(); }, true); };
@@ -1957,6 +1966,112 @@ ACT.stdGoalTake = el=>{ const g=stdGoals().find(x=>x.id===el.dataset.id); if(!g)
   S.goals.push({ id:uid('goal'), name:g.name, target:g.target, unit:g.unit, testName:g.testName, status:'aktiv', note:'Richtwert '+g.group, createdAt:new Date().toISOString(), source:'richtwert' }); save(); render(); toast('Als eigenes Ziel übernommen'); };
 /* Auswahlliste der Positionen; ohne Auswahl „bitte wählen“, bei der Nebenposition „keine“ */
 function posOptions(sel, none){ return (none?'<option value="">— keine —</option>':(sel?'':'<option value="" selected>— bitte wählen —</option>'))+POS_LIST.map(([c,n])=>'<option value="'+c+'"'+(sel===c?' selected':'')+'>'+c+' – '+n+'</option>').join(''); }
+/* ---------- Referenzen: Combine, Normwerte, Sprint- und Sprungprofil (Sessionplaner 19) ----------
+   Grundsatz: Daten von Profis und Leistungssportlern nie 1:1. Nie als Ziel, Vergleich nur mit Niveau-Abgleich,
+   Profil-Form ja, absolute Werte nur niveaugleich, Planwirkung nur über die Reihenfolge der Kandidaten.
+   Daten und Faktoren: planner/plan.json → rules.referenzen (privates Datenrepo). */
+function refCfg(){ return (typeof REF!=='undefined' && REF.plan && REF.plan.rules && REF.plan.rules.referenzen) || null; }
+function athLevel(){ const R=refCfg(); const L=(R&&R.niveaus)||[]; if(!L.length) return null;
+  const id=(S&&S.profile&&S.profile.level)||R.niveau_standard||L[L.length-1].id; return L.find(x=>x.id===id)||L[L.length-1]; }
+const REF_TESTS=[
+  { k:'forty_s', name:'40 yd', rx:/40\s*-?\s*(yd|yard)/i, unit:'s', low:true, fac:'sprint' },
+  { k:'broad_jump_cm', name:'Broad Jump', rx:/broad|standweit/i, unit:'cm', fac:'sprung' },
+  { k:'vertical_cm', name:'Vertical Jump', rx:/vertical|jump.?and.?reach|reichh/i, unit:'cm', fac:'sprung' },
+  { k:'cone_s', name:'3-Cone', rx:/3\s*-?\s*cone|l-?drill/i, unit:'s', low:true, fac:null },
+  { k:'shuttle_s', name:'Pro Agility', rx:/pro\s*agility|shuttle|5-10-5/i, unit:'s', low:true, fac:null } ];
+function refTestVal(t, def){ if(!t || t.value==null) return null; const u=(t.unit||'').trim().toLowerCase();
+  if(def.unit==='cm') return u==='m' ? t.value*100 : (u===''||u==='cm' ? t.value : null);
+  return (u===''||u==='s'||u==='sek') ? t.value : null; }
+function refLatest(def){ const L=(S.tests||[]).filter(t=>t.date && t.value!=null && def.rx.test(t.name||'') && refTestVal(t,def)!=null).sort((a,b)=>a.date<b.date?1:-1); return L[0]||null; }
+/* Perzentil in einer Verteilung (p10…p90, linear dazwischen); bei Zeiten ist weniger besser */
+function refPct(D, v, low, f){ if(!D || v==null) return null; f=f||1; const P=[[10,D.p10],[25,D.p25],[50,D.p50],[75,D.p75],[90,D.p90]].map(([p,x])=>[p,x*f]);
+  const asc=P[0][1]<=P[4][1]; let r;
+  const below=asc ? v<P[0][1] : v>P[0][1], above=asc ? v>P[4][1] : v<P[4][1];
+  if(below) r=5; else if(above) r=95; else { for(let i=0;i<4;i++){ const [p0,x0]=P[i], [p1,x1]=P[i+1]; if((v-x0)*(v-x1)<=0){ r=x1===x0?p0:p0+(p1-p0)*(v-x0)/(x1-x0); break; } } }
+  if(r==null) r=50; return Math.round(low ? 100-r : r); }
+function refPctTxt(p){ return p==null?'—':p<=5?'unter 10 %':p>=95?'über 90 %':p+' %'; }
+/* ---- Sprintprofil (Modell aus shorts, Jovanović, MIT): d(t) = MSS·(t + τ·e^(−t/τ)) − MSS·τ; MAC = MSS/τ ---- */
+const YD_M=0.9144;
+function parseSplits(txt){ const out=[]; String(txt||'').split(/[;\n]+/).forEach(p=>{ const m=p.replace(/,/g,'.').match(/([\d.]+)\s*(m|yd|yard|y)?\s*[:=\s]\s*([\d.]+)\s*s?/i);
+  if(!m) return; let d=parseFloat(m[1]); const t=parseFloat(m[3]); if(!(d>0)||!(t>0)) return; if(/^y/i.test(m[2]||'')) d*=YD_M; out.push({ m:Math.round(d*100)/100, s:t }); });
+  return out.sort((a,b)=>a.m-b.m); }
+function sprintDist(MSS, tau, t){ return MSS*(t+tau*Math.exp(-t/tau))-MSS*tau; }
+function sprintTime(MSS, tau, d){ let lo=0, hi=30; for(let i=0;i<60;i++){ const m=(lo+hi)/2; if(sprintDist(MSS,tau,m)<d) lo=m; else hi=m; } return (lo+hi)/2; }
+function sprintFit(sp){ if(!sp || sp.length<2) return null; let best=null;
+  const err=(M,T)=>sp.reduce((a,x)=>{ const e=sprintTime(M,T,x.m)-x.s; return a+e*e; },0);
+  for(let M=5;M<=12.001;M+=0.25) for(let T=0.4;T<=2.5;T+=0.05){ const e=err(M,T); if(!best||e<best.e) best={ M, T, e }; }
+  let st=[0.125,0.025]; for(let k=0;k<4;k++){ const b0=best; for(let M=b0.M-2*st[0];M<=b0.M+2*st[0];M+=st[0]/2) for(let T=b0.T-2*st[1];T<=b0.T+2*st[1];T+=st[1]/2){ if(M<=0||T<=0.1) continue; const e=err(M,T); if(e<best.e) best={ M, T, e }; } st=st.map(x=>x/2); }
+  const MSS=best.M, tau=best.T, MAC=MSS/tau; const rmse=Math.sqrt(best.e/sp.length);
+  return { MSS, tau, MAC, F0:MAC, V0:MSS, Pmax:MAC*MSS/4, form:MAC/MSS, rmse, n:sp.length }; }
+function sprintProfile(){ const R=refCfg(); const C=(R&&R.profile&&R.profile.sprint)||{ min_zeiten:3, tage:56, form_band:[0.76,1.03] };
+  const L=(S.tests||[]).filter(t=>t.date && Array.isArray(t.splits) && t.splits.length>=(C.min_zeiten||3)).sort((a,b)=>a.date<b.date?1:-1); const t=L[0]; if(!t) return null;
+  if(daysBetween(t.date, todayISO())>(C.tage||56)) return { old:true, test:t };
+  const f=sprintFit(t.splits); if(!f) return null; const band=C.form_band||[0.76,1.03];
+  const typ = f.form<band[0] ? 'kraft' : f.form>band[1] ? 'tempo' : 'ausgewogen';
+  return Object.assign(f, { test:t, typ, band, unsure:f.rmse>0.06 }); }
+/* ---- Sprungprofil (Samozino): F = m·g·(h/hpo + 1), v = √(2gh)/2 je Last, Gerade F(v) → F0, V0 (je kg Körpergewicht) ---- */
+function hpoM(){ const R=refCfg(); const C=(R&&R.profile&&R.profile.sprung)||{}; const p=S.profile||{};
+  if(p.hpoCm>0) return { m:p.hpoCm/100, est:false }; if(p.heightCm>0) return { m:Math.round(p.heightCm*(C.hpo_faktor||0.22))/100, est:true }; return { m:C.hpo_standard_m||0.4, est:true }; }
+function jumpProfile(){ const R=refCfg(); const C=(R&&R.profile&&R.profile.sprung)||{ min_lasten:2, tage:28, form_band:[7.7,10.5] };
+  const J=(S.tests||[]).filter(t=>t.date && t.value!=null && /squat\s*jump|\bsj\b|cmj|countermovement/i.test(t.name||'') && refTestVal(t,{unit:'cm'})!=null).sort((a,b)=>a.date<b.date?1:-1);
+  if(!J.length) return null; const last=J[0].date; const W=J.filter(t=>daysBetween(t.date,last)<=(C.tage||28));
+  const best={}; W.forEach(t=>{ const l=+(t.loadKg||0); const h=refTestVal(t,{unit:'cm'})/100; if(!best[l]||h>best[l]) best[l]=h; });
+  const loads=Object.keys(best).map(Number); if(loads.length<(C.min_lasten||2)) return { few:true, n:loads.length };
+  const bw=bwNow(); if(!bw) return { nobw:true }; const H=hpoM(); const g=9.81;
+  const P=loads.map(l=>{ const h=best[l], m=bw+l; return { l, h, F:m*g*(h/H.m+1)/bw, v:Math.sqrt(2*g*h)/2 }; });
+  const n=P.length, mx=P.reduce((a,p)=>a+p.v,0)/n, my=P.reduce((a,p)=>a+p.F,0)/n; let sxy=0, sxx=0; P.forEach(p=>{ sxy+=(p.v-mx)*(p.F-my); sxx+=(p.v-mx)*(p.v-mx); });
+  if(!(sxx>0)) return null; const b=sxy/sxx, a=my-b*mx; if(!(b<0) || !(a>0)) return { bad:true };
+  const F0=a, V0=-a/b, band=C.form_band||[7.7,10.5]; const form=F0/V0;
+  return { F0, V0, Pmax:F0*V0/4, form, band, typ:form<band[0]?'tempo':form>band[1]?'kraft':'ausgewogen', hpo:H, points:P, date:last };
+}
+/* Profil-Form → Reihenfolge der Kandidaten (nur Vorlieben, nie Last/Umfang); Text für die Planung */
+function refProfilePrefs(){ const R=refCfg(); const B=(R&&R.profile&&R.profile.bevorzugt)||null; if(!B) return null;
+  const sp=sprintProfile(), jp=jumpProfile(); const pref={}; const txt=[];
+  const add=o=>Object.entries(o||{}).forEach(([t,l])=>{ pref[t]=(pref[t]||[]).concat(l.filter(id=>!(pref[t]||[]).includes(id))); });
+  if(sp && !sp.old && !sp.unsure){ if(sp.typ==='kraft'){ add(B.sprint_kraft); txt.push('Sprintprofil: Antritt ausbaufähig → Schlitten, Starts und horizontale Sprünge zuerst'); }
+    else if(sp.typ==='tempo'){ add(B.sprint_tempo); txt.push('Sprintprofil: Endgeschwindigkeit ausbaufähig → fliegende Sprints und reaktive Sprünge zuerst'); } }
+  if(jp && jp.typ && jp.typ!=='ausgewogen'){ if(jp.typ==='tempo'){ add(B.sprung_kraft); txt.push('Sprungprofil: Kraft ausbaufähig → schwere Sprünge und Umsetzen zuerst'); }
+    else { add(B.sprung_tempo); txt.push('Sprungprofil: Schnelligkeit ausbaufähig → leichte, reaktive Sprünge zuerst'); } }
+  return Object.keys(pref).length ? { pref, txt } : null; }
+/* Anzeige im Verlauf: Einordnung mit Niveau-Abgleich */
+function refSection(){ const R=refCfg(); if(!R) return ''; const lv=athLevel(); const gm=groupMix(); const grp=gm[0]?gm[0].group:null; const CG=(R.combine&&R.combine.gruppen)||{};
+  let h='<p class="small muted" style="margin-top:0">Vergleich mit Profis und Leistungssportlern – <b>nur zur Orientierung, nie als Ziel</b>. Werte von Spitzenathleten rechnet AOS auf dein Spielniveau um ('+esc(lv?lv.name:'—')+(S.profile.level?'':', Standard – im Profil änderbar')+'). Diese Umrechnung ist eine Schätzung.</p>';
+  if(!grp) h+='<p class="small">Mit deiner Position im Profil vergleicht AOS mit deiner Positionsgruppe.</p>';
+  let rows='', n=0;
+  if(grp && CG[grp]) REF_TESTS.forEach(def=>{ const t=refLatest(def); if(!t) return; const v=refTestVal(t,def); const D=CG[grp][def.k]; if(!D) return; n++;
+    const pE=refPct(D, v, def.low, 1); const f=lv&&def.fac?lv[def.fac]:null; const pL=f&&lv.id!=='nfl'?refPct(D, v, def.low, f):null;
+    const hint=(R.combine.hinweise||{})[def.k]; const hand=def.k==='forty_s' && /hand/i.test((t.conditions||'')+' '+(t.note||''));
+    rows+='<tr><td>'+esc(def.name)+'</td><td>'+fmtNum(v)+' '+def.unit+'</td><td>'+refPctTxt(pE)+'</td><td>'+(pL!=null?refPctTxt(pL):def.fac?'—':'<span class="muted">kein Faktor</span>')+'</td></tr>'+
+      ((hand||def.k==='vertical_cm')&&hint?'<tr><td colspan="4" class="small muted">'+esc(hand?'Handgestoppt: '+hint:hint)+'</td></tr>':''); });
+  if(rows) h+='<div class="table-wrap"><table class="small"><thead><tr><th>Test</th><th>Wert</th><th>NFL-Combine '+esc(grp)+'</th><th>'+esc(lv?lv.kurz:'Niveau')+' (geschätzt)</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<p class="small muted">Perzentil = Anteil der Vergleichsgruppe, den du übertriffst. Combine: '+esc(GROUP_NAME[grp]||grp)+', '+(CG[grp].n||'')+' Spieler.</p>';
+  else if(grp) h+='<p class="small muted">Noch keine passenden Tests (40 yd, Broad Jump, Vertical, 3-Cone, Pro Agility).</p>';
+  const sp=sprintProfile(); const NH=(R.fvp_normen||{}).horizontal||{}; const ref=lv?NH[lv.fvp_stufe]:null;
+  h+='<h3>Sprintprofil</h3>';
+  if(!sp) h+='<p class="small muted">Für ein Sprintprofil einen Sprinttest mit mindestens 3 Zwischenzeiten erfassen (z. B. 10 / 20 / 40 yd mit Lichtschranken).</p>';
+  else if(sp.old) h+='<p class="small muted">Letzter Sprint mit Zwischenzeiten vom '+fmtDate(sp.test.date)+' – älter als 8 Wochen, wirkt nicht mehr auf die Planung.</p>';
+  else { h+='<p class="small">Höchstgeschwindigkeit '+fmtNum(Math.round(sp.MSS*100)/100)+' m/s · Beschleunigung '+fmtNum(Math.round(sp.MAC*100)/100)+' m/s² · Leistung '+fmtNum(Math.round(sp.Pmax*10)/10)+' W/kg <span class="muted">(Test '+fmtDate(sp.test.date)+', Abweichung ±'+fmtNum(Math.round(sp.rmse*100)/100)+' s)</span></p>'+
+      '<p class="small">Profil: <b>'+(sp.typ==='kraft'?'antrittsschwach – Kraft beim Start ausbaufähig':sp.typ==='tempo'?'antrittsstark – Endgeschwindigkeit ausbaufähig':'ausgewogen')+'</b>'+(sp.unsure?' <span class="muted">(Zeiten passen schlecht zum Modell – wirkt nicht auf die Planung)</span>':'')+'</p>'+
+      (ref?'<p class="small muted">Leistung im Vergleich zu '+esc(ref.sport)+' auf deinem Niveau ('+esc(lv.fvp_stufe)+'): '+fmtNum(ref.Pmax)+' W/kg. Spitzen-Werte (Rugby-Elite '+fmtNum((NH.rugby_EL||{}).Pmax)+' W/kg) zählen nur für die Form, nicht für die Höhe.</p>':''); }
+  const jp=jumpProfile(); const NV=(R.fvp_normen||{}).vertikal||{}; const rv=lv?NV[lv.fvp_stufe]:null;
+  h+='<h3>Sprungprofil</h3>';
+  if(!jp) h+='<p class="small muted">Für ein Sprungprofil Squat Jumps ohne und mit Zusatzlast erfassen (Sprunghöhe in cm, z. B. mit einer Sprung-App aus Video gemessen).</p>';
+  else if(jp.few) h+='<p class="small muted">Squat Jumps mit mindestens 2 verschiedenen Lasten innerhalb von 4 Wochen nötig (bisher '+jp.n+').</p>';
+  else if(jp.nobw) h+='<p class="small muted">Für das Sprungprofil wird dein Körpergewicht gebraucht.</p>';
+  else if(jp.bad) h+='<p class="small muted">Die Sprunghöhen passen nicht zusammen (mit mehr Last nicht niedriger) – bitte Messungen prüfen.</p>';
+  else h+='<p class="small">Kraft '+fmtNum(Math.round(jp.F0*10)/10)+' N/kg · Geschwindigkeit '+fmtNum(Math.round(jp.V0*100)/100)+' m/s · Leistung '+fmtNum(Math.round(jp.Pmax*10)/10)+' W/kg</p>'+
+      '<p class="small">Profil: <b>'+(jp.typ==='tempo'?'kraftschwach – schwere Sprünge helfen':jp.typ==='kraft'?'schnellkraftschwach – leichte, reaktive Sprünge helfen':'ausgewogen')+'</b></p>'+
+      '<p class="small muted">Streckweg '+fmtNum(Math.round(jp.hpo.m*100))+' cm'+(jp.hpo.est?' (geschätzt aus der Körpergröße)':'')+'.'+(rv?' Vergleich auf deinem Niveau: '+esc(rv.sport)+' '+fmtNum(rv.Pmax)+' W/kg.':'')+'</p>';
+  const RP=refProfilePrefs(); if(RP) h+='<p class="small">Wirkung auf die Planung (ab dem nächsten Block): '+esc(RP.txt.join('; '))+'. Nur die Reihenfolge der Übungen ändert sich – nie Last, Sätze oder RPE.</p>';
+  return pdet('v-ref','Einordnung & Profile', (n?n+' Test'+(n>1?'s':'')+' eingeordnet':'')+(sp&&!sp.old?(n?' · ':'')+'Sprintprofil':''), h); }
+/* Wiedereinstieg nach mind. 14 Tagen Pause (CSCCa/NSCA): Woche 1/2 nach der ersten Einheit danach */
+function returnMode(date){ const R=refCfg(); const W=R&&R.wiedereinstieg; if(!W) return null; const gap=W.tage_pause||14;
+  const d=loggedSessions().map(sessionDate).filter(x=>x && x<date); if(!d.length) return null;
+  const U=[...new Set(d)].sort(); let start=null;
+  if(daysBetween(U[U.length-1], date)>=gap) start=date;
+  else for(let i=U.length-1;i>0;i--){ if(daysBetween(U[i-1],U[i])>=gap){ start=U[i]; break; } if(daysBetween(U[i],date)>=14) break; }
+  if(!start) return null; const days=daysBetween(start,date); if(days>=14) return null;
+  const wk=days<7?1:2; return Object.assign({ week:wk, start }, (W.woche||{})[wk]||{}); }
 /* Profil: Position und Trainingstage */
 function athleteSection(){ const mix=posMix(); const main=mix[0]||null, sec=mix[1]||null; const days=trainingDays(); const dn={MON:'Mo',TUE:'Di',WED:'Mi',THU:'Do',FRI:'Fr',SAT:'Sa',SUN:'So'};
   const opt=posOptions;
@@ -1968,6 +2083,7 @@ function athleteSection(){ const mix=posMix(); const main=mix[0]||null, sec=mix[
   const gm=groupMix(); if(gm.length) b+='<p class="small muted">Positionsgruppe: '+esc(gm.map(g=>GROUP_NAME[g.group]+(gm.length>1?' '+g.share+' %':'')).join(' · '))+'</p>';
   const exp=S.profile.experience||'fortgeschritten';
   b+='<label>Trainingserfahrung</label><div>'+EXP_LIST.map(([k,n])=>'<button class="chip" data-act="apExp" data-v="'+k+'" aria-pressed="'+(exp===k)+'">'+n+'</button>').join('')+'</div>'+
+    (refCfg()?'<label>Spielniveau</label><div>'+(refCfg().niveaus||[]).map(n=>'<button class="chip" data-act="apLevel" data-v="'+esc(n.id)+'" aria-pressed="'+((athLevel()||{}).id===n.id)+'">'+esc(n.kurz)+'</button>').join('')+'</div><p class="small muted">Damit rechnet AOS Werte von Profis auf dein Niveau um. Profi-Werte sind nie deine Ziele.</p>':'')+
     '<label>Umsetzen technisch sicher?</label><div>'+[[true,'Ja'],[false,'Nein']].map(([v,n])=>'<button class="chip" data-act="apClean" data-v="'+v+'" aria-pressed="'+((S.profile.cleanSafe!==false)===v)+'">'+n+'</button>').join('')+'</div>'+
     '<p class="small muted">'+(exp==='einsteiger'?'Einsteiger: einfachere Grundübungen, keine Umsetz- und Reißvarianten vom Boden, weniger Sprungkontakte, RPE-Grenze −0,5. ':'')+(S.profile.cleanSafe===false?'Statt Umsetzen plant AOS Trap-Bar-Sprung, Speed Pull oder KB Swing.':'')+'</p>';
   const grp=S.profile.planEngine==='gruppen';
@@ -2006,6 +2122,7 @@ ACT.apMob = el=>apSet(p=>{ const [k,v]=el.dataset.v.split(':'); p.mobility=Objec
 ACT.apWg = el=>apSet(p=>{ p.weightGoal=el.dataset.v; });
 ACT.apExt = el=>apSet(p=>{ p.extLoad=el.dataset.v==='1'; });
 ACT.apExp = el=>{ S.profile.experience=el.dataset.v; save(); apReplan(); render(); };
+ACT.apLevel = el=>{ S.profile.level=el.dataset.v; save(); apReplan(); render(); };
 ACT.apClean = el=>{ S.profile.cleanSafe=el.dataset.v==='true'; save(); apReplan(); render(); };
 ACT.apEngine = el=>{ const v=el.dataset.v; const t=todayISO();
   const next=((REF.plan&&REF.plan.phases)||[]).map(p=>p.start).filter(d=>d>t).sort()[0]||t;
@@ -2550,6 +2667,7 @@ function entryInfo(){ const e=typeof S!=='undefined'&&S&&S.profile&&S.profile.en
   if(w1 && e.stage===3 && (w1.highShare>=0.5 || deloadSignals().length>=2)){ weeks=[1]; adj='Woche 1 war deutlich schwerer als geplant: AOS setzt eine Einstiegswoche nach und rechnet die Lasten aus deinen Sätzen neu.'; }
   else if(w1 && e.stage===1 && w1.allLow){ weeks=[0]; adj='Alle Top-Sets klar unter dem Ziel-RPE: Der Einstieg endet nach der ersten Woche.'; }
   return { start:e.start, stage:e.stage, weeks, test:(e.stage<3 && weeks.length)?weeks[weeks.length-1]:null, adj, end:weeks.length?addDays(e.start, weeks[weeks.length-1]*7+6):null }; }
+function entryInfoActive(date){ const I=entryInfo(); return !!(I && I.end && date>=I.start && date<=I.end); }
 /* Einstieg je Blockwoche: { wt } = eigene Einstiegsdosierung · { team } = Team-Entlastung/Testwoche zählt als Einstieg · { cap } = nur RPE-Grenze */
 function entryWeeksIn(phase, types, weeks){ const I=entryInfo(); const out=Array(weeks).fill(null); if(!I) return out;
   for(let w=0; w<weeks; w++){ const k=Math.round(daysBetween(I.start, addDays(phase.start,w*7))/7); const i=I.weeks.indexOf(k); if(i<0) continue;
@@ -2730,6 +2848,7 @@ function tpContext(){
   const pref={}; const addPref=o=>Object.entries(o||{}).forEach(([t,l])=>{ pref[t]=(pref[t]||[]).concat(l.filter(id=>!(pref[t]||[]).includes(id))); });
   if(E) addPref(E.pref); inj.forEach(([,v])=>addPref(v.pref)); const mob=p.mobility||{}; if(mob.ankle===false) addPref(TP.mod.mobil.ankle.pref);
   if(p.heightCm>=TP.mod.gross.cm) addPref(TP.mod.gross.pref);
+  const RPF=refProfilePrefs(); if(RPF) addPref(RPF.pref);   // Sprint-/Sprungprofil (19): nur Reihenfolge, nie Last oder Umfang
   // Vorlieben aus dem eigenen Trainingssystem (6.4): nur Übungen, die ohnehin Kandidat des Slots sind; Stufe „mittel“ nur Hauptübungen
   const ip=Array.isArray(p.exPrefs)?p.exPrefs:[]; if(ip.length && p.imported && p.imported.level!=='schwach'){ const io={};
     groups.forEach(g=>Object.keys(TP.gruppen[g.id].k||{}).forEach(ty=>{ if(p.imported.level==='mittel' && !/^main_/.test(ty)) return; const l=tpList(g,ty); ip.forEach(id=>{ if(l.includes(id) && !(io[ty]=io[ty]||[]).includes(id)) io[ty].push(id); }); }));
@@ -2757,7 +2876,7 @@ function tpContext(){
     const val=x=>{ if(!ap(x)) return 0; const vd=x.v&&x.v.hauptuebungen_saetze_delta; return (vd&&vd[ph]!=null)?vd[ph]:(TP.gruppen[x.group].sd[ph]||0); };
     const v=sum(val); const fl=Math.floor(v); if(Math.abs(v-fl-0.5)<1e-9){ const mv=main?val(main.pos[0]):0; return mv>v?fl+1:fl; } return Math.round(v); };
   const label=pm.length ? groups.map(g=>g.id+(groups.length>1?' '+Math.round(g.share)+' %':'')).join(' / ') : 'ohne Position (alle Gruppen gleich)';
-  const warm=A?A.warm:null; const notes=inj.map(([k,v])=>v.h?INJ_NAME[k]+': '+v.h:null).filter(Boolean);
+  const warm=A?A.warm:null; const notes=inj.map(([k,v])=>v.h?INJ_NAME[k]+': '+v.h:null).filter(Boolean).concat(RPF?RPF.txt:[]);
   return { groups, main, pos, exp, E, kf, w:gz.w||w, excl, why, req, setsDelta, label, clean:p.cleanSafe!==false, heavy, pref, phaseAb, codAb, assistDelta, warm, age, inj:inj.map(x=>x[0]), notes };
 }
 function tpRel(e, g){ const r=(e&&e.position_relevance)||{}; return r[g]!=null ? r[g] : 2; }
@@ -3450,12 +3569,26 @@ function plBuild(inp){
 
   if(gameEve) while(items.length>2){ const x=items.pop(); dropped.push({ slot:x.slot, why:'Vortag Spiel – höchstens 2 Aktivierungsübungen' }); }
   if(deload) items.forEach(x=>{ const n=Math.max(1, Math.round(x.sets*0.6)); if(n<x.sets){ x.reasons.push('Automatische Entlastung → '+x.sets+' → '+n+' Sätze.'); x.sets=n; } });
+  // Wiedereinstieg nach Pause (19.4, CSCCa/NSCA): IRV je Übung begrenzen, Kondition −50/−30 %, kein Finisher, Kontakte gedeckelt
+  const RE=(!entryInfoActive(inp.date)) ? returnMode(inp.date) : null; let reLim=null;
+  if(RE){ notes.push('Wiedereinstieg nach mind. 2 Wochen Pause – Woche '+RE.week+' (NSCA/CSCCa): Umfang je Übung begrenzt, Kondition '+Math.round((1-(RE.kondition||1))*100)+' % weniger, Pausen mindestens '+(RE.pause_min_verhaeltnis||'1:3')+', kein Finisher.');
+    reLim=RE.kontakte_max||null;
+    for(let i=items.length-1;i>=0;i--){ const x=items[i];
+      if(x.slot && x.slot.finisher){ items.splice(i,1); dropped.push({ slot:x.slot, why:'Wiedereinstieg nach Pause – kein Finisher' }); continue; }
+      if(x.ex.role==='conditioning' && RE.kondition){ const n=Math.max(1, Math.round(x.sets*RE.kondition)); if(n<x.sets){ x.reasons.push('Wiedereinstieg: Kondition '+x.sets+' → '+n+' Sätze.'); x.sets=n; } continue; }
+      const reps=repMin(String(x.reps)); if(!reps) continue;
+      const e=x.loadKg!=null ? (plE1RM(x.dbId, inp.date)||plTestE1RM(x.dbId, inp.date)) : null;
+      const rm=String(x.rpe||'').match(/[\d,]+(?=\s*$)/); const rpeT=rm?num(rm[0]):null;
+      const pct=e&&e.kg>0 ? Math.min(1, x.loadKg/e.kg) : (rpeT!=null ? pctRM(reps, rpeT) : null); if(pct==null) continue;
+      const mx=x.ex.pattern==='olympic' ? (RE.irv_oly_max||25) : (RE.irv_max||30); const s0=x.sets;
+      while(x.sets>1 && x.sets*reps*pct>mx) x.sets--;
+      if(x.sets<s0) x.reasons.push('Wiedereinstieg: höchstens '+mx+' Belastungseinheiten (Sätze × Wdh × %1RM) → '+s0+' → '+x.sets+' Sätze.'); } }
   // Aufwärmen (R1): Vorlage passend zur Einheit, Sprungkontakte zählen mit
   const W1=gmUse('R1_aufwaermen'); let warmup=null;
   if(W1 && items.length && !gameDay){ warmup=plWarmup(W1, t, inp.date); notes.unshift(warmup.text); }
   const wuC=warmup?warmup.contacts:0;
   // Kontakte gegen Blocklimit (6.5) – autonom kürzen
-  const lim=((b.limits||{}).contacts_per_session||[])[1];
+  const lim=(l=>reLim&&(!l||reLim<l)?reLim:l)(((b.limits||{}).contacts_per_session||[])[1]);
   const cSum=()=>wuC+items.reduce((a,x)=>a+contactsOf(x),0);
   if(lim){ for(let i=items.length-1; i>=0 && cSum()>lim; i--){ const x=items[i]; while(contactsOf(x)>0 && x.sets>1 && cSum()>lim){ x.sets--; x.reasons.push('Bodenkontakte über dem Blocklimit '+lim+' → 1 Satz weniger.'); } } }
 
