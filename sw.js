@@ -1,8 +1,6 @@
 /* AOS Service Worker – speichert nur die App-Dateien für den Offline-Start.
    Daten (Supabase, Lebensmitteldatenbanken) laufen nicht über den Service Worker: fremde Adressen werden nicht zwischengespeichert. */
-const CACHE = 'aos-ddc11d4097bb';
-// Übungsbilder: eigener Speicher, der App-Updates überdauert (Bilder ändern sich nicht). Gespeichert wird beim ersten Anzeigen.
-const IMG_CACHE = 'aosimg-v1';
+const CACHE = 'aos-af05a09270d6';
 const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './img/tiger.png?v=1', './img/t.png?v=1'];
 
 self.addEventListener('install', e => {
@@ -10,7 +8,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('aos-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => (k.startsWith('aos-') && k !== CACHE) || k.startsWith('aosimg-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -24,13 +22,6 @@ self.addEventListener('fetch', e => {
         throw new Error('bad');
       } catch (err) { return (await caches.match('./index.html')) || fetch(req); }
     })());
-    return;
-  }
-  if (new URL(req.url).pathname.includes('/img/ex/')) {
-    e.respondWith(caches.open(IMG_CACHE).then(async c => {
-      const hit = await c.match(req); if (hit) return hit;
-      const net = await fetch(req); if (net && net.ok) c.put(req, net.clone()); return net;
-    }));
     return;
   }
   e.respondWith(caches.match(req).then(r => r || fetch(req)));
