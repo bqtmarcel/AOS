@@ -1,0 +1,32 @@
+{
+ "updated": "2026-12-13T15:54:33Z",
+ "sources": {
+  "ch": {
+   "file": "ch.json.gz",
+   "count": 1206,
+   "updated": "2026-12-13T15:54:33Z",
+   "sha": "3e5f39b70c03f043",
+   "bytes": 22709
+  },
+  "off": {
+   "file": "off.json.gz",
+   "count": 252495,
+   "updated": "2026-12-13T15:54:33Z",
+   "sha": "0714da8c85bc8b3b",
+   "bytes": 8209701
+  },
+  "bls": {
+   "file": "bls.json.gz",
+   "count": 7117,
+   "updated": "2026-12-13T15:54:33Z",
+   "sha": "1fcb5686793e83f2",
+   "bytes": 143971
+  }
+ },
+ "errors": {},
+ "licenses": {
+  "off": "Open Food Facts – Open Database License (ODbL), openfoodfacts.org",
+  "bls": "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 – Deutsche Nährstoffdatenbank. CC BY 4.0",
+  "ch": "Schweizer Nährwertdatenbank, Bundesamt für Lebensmittelsicherheit und Veterinärwesen BLV, naehrwertdaten.ch"
+ }
+}
