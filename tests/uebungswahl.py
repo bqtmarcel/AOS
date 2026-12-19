@@ -6,7 +6,7 @@ Beide Dateien liegen im privaten Datenrepo. Plant jedes Testprofil zweimal – o
   - mit Regel: keine ausgeschlossene Übung, jede gewählte Übung hat eine Begründung, Pflichtübungen bleiben, Hauptübungen bleiben,
     Anzahl der Übungen je Einheit unverändert, Gruppen unterscheiden sich weiterhin
   - Vorlieben aus dem eigenen Trainingssystem wirken nur bei Gleichstand
-  - laufender Block mit Protokoll vor „ab“ bleibt unverändert, Block ohne Protokoll nutzt die Bewertung
+  - laufender Block mit Protokoll nutzt die Bewertung ebenfalls (alle Blöcke)
 Gibt die Unterschiede je Profil und Phase aus. Keine persönlichen Werte."""
 import asyncio, json, pathlib, sys, html as H
 from playwright.async_api import async_playwright
@@ -63,7 +63,7 @@ async def main():
             for(let i=0;i<R.length-1;i++){ if(!out.tie && tot(R[i])===tot(R[i+1])){ C.wish={[ty]:[R[i+1]]}; const R2=tpRank(C, ty, null, 'P3'); out.tie={ ty, a:R[i], b:R[i+1], ok:R2.indexOf(R[i+1])<R2.indexOf(R[i]) }; }
               if(!out.low && tot(R[i])>tot(R[i+1])){ C.wish={[ty]:[R[i+1]]}; const R2=tpRank(C, ty, null, 'P3'); out.low={ ty, a:R[i], b:R[i+1], ok:R2.indexOf(R[i])<R2.indexOf(R[i+1]) }; } } }
           return out; }""", [plan_with(RULE), DB])
-        # laufender Block: Protokolle in P1 und im P2-Block vor „ab“ → P1/P2 wie bisher; Folgeblöcke → Bewertung
+        # laufender Block mit Protokollen in P1 und P2 → nutzt trotzdem die Bewertung
         r_old = await run(None, rb[1], rb[2]); r_log = await run(RULE, rb[1], dict(rb[2], logged=['2026-11-17', '2026-12-08']))
         await b.close()
     bad = 0
@@ -103,9 +103,9 @@ async def main():
     checks.append(('Vorlieben nur bei Gleichstand (abweichende Phasen: %s)' % (', '.join(dif) or 'keine'), tie_why))
     if tie['tie']: checks.append(('Gleichstand: Vorliebe zieht vor (%s: %s vor %s)' % (tie['tie']['ty'], tie['tie']['b'], tie['tie']['a']), tie['tie']['ok']))
     checks.append(('Kein Gleichstand: Vorliebe ändert nichts (%s)' % (tie['low'] or {}).get('ty'), bool(tie['low'] and tie['low']['ok'])))
-    checks.append(('Laufender Block mit Protokoll vor „ab“ bleibt unverändert (P2)', ids(ph(r_log, 'P2')) == ids(ph(r_old, 'P2'))))
+    checks.append(('Laufender Block mit Protokoll nutzt die Bewertung (P2 hat Begründungen)', all(s['why'] for t in ph(r_log, 'P2')['t'] for s in t['s'] if s['id'] != 'broad_jump')))
     rbn = next(x for x in res if x['name'].startswith('RB'))['neu']
-    checks.append(('Folgeblock nutzt trotzdem die Bewertung (P3 hat Begründungen)', all(s['why'] for t in ph(r_log, 'P3')['t'] for s in t['s'] if s['id'] != 'broad_jump')))
+    checks.append(('Folgeblock nutzt die Bewertung (P3 hat Begründungen)', all(s['why'] for t in ph(r_log, 'P3')['t'] for s in t['s'] if s['id'] != 'broad_jump')))
     for n, ok in checks: print(('OK  ' if ok else 'FEHLER ') + n); bad += not ok
     tot = sum(x[2] for x in diff_rows); allv = sum(x[3] for x in diff_rows)
     print('Geänderte Übungen gesamt: %d von %d (%d %%)' % (tot, allv, round(100 * tot / max(1, allv))))

@@ -800,16 +800,13 @@ function tpRank(C, type, only, phaseId){
    (AOS_Trainingspfade → schwerpunkte, Mischung nach Anteil) × Phasenschwerpunkt − Abzüge (Maschine, Ermüdung in Peak/Saison/Einsteiger)
    + Vorrang aus Regeln (Pflicht, Einsteiger, Verletzung, Mobilität, Größe, Sprint-/Sprungprofil) + Rangbonus der Kandidatenliste (+0,5/+0,25).
    Eigene Vorlieben entscheiden nur bei Gleichstand, danach die Listenreihenfolge. Ausschlüsse, Phasen, Rotation, Pflicht und feste Grenzen bleiben unverändert.
-   Parameter: plan.json → rules.uebungswahl; ohne die Regel plant die Engine wie bisher. Laufende Blöcke mit Protokollen vor „ab“ bleiben unverändert. */
+   Parameter: plan.json → rules.uebungswahl; ohne die Regel plant die Engine wie bisher. Gilt für alle Blöcke, auch laufende. */
 const UW_NAME={ 'ACCEL':'Beschleunigung', 'MAX-VELOCITY':'Höchstgeschwindigkeit', 'COD':'Richtungswechsel', 'LATERAL-POWER':'seitliche Explosivkraft', 'VERTICAL-POWER':'Sprungkraft vertikal',
   'HORIZONTAL-POWER':'Sprungkraft horizontal', 'HIP-POWER':'Hüftstreckung explosiv', 'RFD':'Explosivkraft', 'MAX-FORCE':'Maximalkraft', 'RELATIVE-STRENGTH':'Kraft im Verhältnis zum Körpergewicht',
   'UPPER-FORCE':'Oberkörperkraft', 'CONTACT-STRENGTH':'Kontaktkraft', 'TISSUE-CAPACITY':'Belastbarkeit von Sehnen und Muskeln', 'TRUNK':'Rumpfstabilität', 'GRIP':'Griffkraft', 'NECK':'Nacken',
   'UPPER-BACK':'oberer Rücken', 'SCAPULA':'Schulterblatt', 'UNILATERAL-FORCE':'einbeinige Kraft', 'FORCE-TRANSFER':'Kraftübertragung', 'ARM-EXTENSION':'Armstreckung', 'ADDUCTOR':'Adduktoren',
   'ROTATIONAL-POWER':'Rotationskraft', 'STARTING-STRENGTH':'Startkraft', 'REPEAT-SPRINT':'wiederholte Sprints', 'POSTERIOR-CHAIN':'hintere Kette', 'HIP-FLEXOR':'Hüftbeuger', 'KNEE-RESILIENCE':'Kniebelastbarkeit' };
-function uwRule(phase){ const r=(typeof REF!=='undefined' && REF.plan && REF.plan.rules && REF.plan.rules.uebungswahl) || null; if(!r || r.aktiv===false) return null;
-  const ab=r.ab||''; if(phase.start>=ab) return r;
-  const done=typeof S!=='undefined' && S && S.sessions && loggedSessions().some(s=>{ const d=sessionDate(s); return d && d>=phase.start && d<=phase.end && d<ab; });
-  return done ? null : r; }   // schon trainierter Block: Übungen nicht mitten im Block tauschen
+function uwRule(phase){ const r=(typeof REF!=='undefined' && REF.plan && REF.plan.rules && REF.plan.rules.uebungswahl) || null; return (!r || r.aktiv===false) ? null : r; }   // gilt für alle Blöcke, auch laufende (Entscheidung Marcel 19.12.2026)
 function uwCaps(g){ const f=Object.assign({}, (TP.gruppen[g.id]||{}).f||{}); const z=(g.v&&g.v.f)||{}; Object.keys(z).forEach(k=>{ f[k]=Math.max(f[k]||0, z[k]); }); return f; }
 /* Übertragswert: gewichteter Mittelwert über die Fähigkeiten der Übung in der Reihenfolge der Datenbank (erste = Hauptwirkung 1, zweite 0,5, weitere 0,25),
    Hauptwirkung immer (ohne Gewicht der Gruppe neutral 1), Nebenwirkungen nur, wenn die Gruppe sie gewichtet; je Fähigkeit Gewicht × Phasenfaktor. Mittelwert statt Summe, damit viele Nebenwirkungen nicht mehr zählen als eine klare Hauptwirkung */
