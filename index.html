@@ -1972,7 +1972,7 @@ function posOptions(sel, none){ return (none?'<option value="">— keine —</op
 /* Anforderungsprofil (AOS_Anforderungsprofil.json, Sessionplaner 20): Laufschwellen, Spielabstand, Spielrhythmus – Standardwerte, falls plan.json sie nicht enthält */
 function apReq(){ const r=(typeof REF!=='undefined' && REF.plan && REF.plan.rules && REF.plan.rules.anforderungsprofil) || {};
   return { schnell:(r.laufschwellen||{}).schnell_anteil_vmax||0.85, schwerH:(r.spielabstand||{}).schwer_h||48, hartH:(r.spielabstand||{}).hart_h||72,
-    rh:Object.assign({ belastung_s:[5,6], pause_s:[30,55], sprints_pro_serie:{ P4:6, P5:5, IN:5 }, serien:{ P4:2, P5:2, IN:1 }, serienpause_s:180 }, r.spielrhythmus||{}) }; }
+    rh:Object.assign({ belastung_s:[5,6], pause_s:[30,55], sprints_pro_serie:{ P4:5, P5:6, IN:5 }, serien:{ P4:2, P5:1, IN:1 }, serienpause_s:180, meter_je_sprint:20 }, r.spielrhythmus||{}) }; }
 function sprintThrTxt(){ const f=apReq().schnell; const sp=sprintProfile(); const pct=Math.round(f*100);
   if(sp && !sp.old && !sp.unsure && sp.MSS) return 'Schneller Lauf heißt für dich ab '+pct+' % deiner Höchstgeschwindigkeit: ab '+fmtNum(Math.round(sp.MSS*f*36)/10)+' km/h (Maximum '+fmtNum(Math.round(sp.MSS*36)/10)+' km/h, Sprinttest '+fmtDate(sp.test.date)+').';
   return 'Jeder Lauf mit vollem Tempo. Mit einem Sprinttest (mind. 3 Zwischenzeiten) rechnet AOS deine persönliche Schwelle für schnelle Läufe ('+pct+' % deiner Höchstgeschwindigkeit).'; }
@@ -2710,7 +2710,7 @@ function apBuildBlock(phase, prev, prev2){
     if(spec.field && C) sl.note=tpSprintNote(C, phase.id);
     if(spec.field && ex.role==='conditioning'){ const R=apReq().rh; const b=R.belastung_s, pz=R.pause_s;
       sl.rest=[R.serienpause_s, R.serienpause_s]; sl.cond=Math.round((b[0]+b[1])/2+(pz[0]+pz[1])/2);
-      sl.note='Spielrhythmus: Wdh = Sprints einer Serie. Je Sprint '+b[0]+'–'+b[1]+' s Vollgas, dazwischen '+pz[0]+'–'+pz[1]+' s gehen wie zwischen zwei Spielzügen; Pause = zwischen den Serien.'; }
+      sl.note='Spielrhythmus: Wdh = Sprints einer Serie. Je Sprint '+(R.meter_je_sprint||20)+' m Vollgas, dann auslaufen bis ca. '+b[0]+'–'+b[1]+' s (ein Spielzug); dazwischen '+pz[0]+'–'+pz[1]+' s gehen; Pause = zwischen den Serien.'; }
     if(ex.cue) sl.note=(sl.note?sl.note+' ':'')+ex.cue;
     return sl; };
   const templates=TPL.map(T=>{ const tid=T.tid;

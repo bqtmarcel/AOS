@@ -33,6 +33,7 @@ JS = """([plan, ex])=>{
   init([['WR',100]], true); const b4=REF.plan.blocks.find(b=>b.phase==='P4');
   const cs=b4 ? b4.templates.flatMap(t=>t.slots).find(s=>s.candidates[0]==='repeated_sprint') : null;
   out.cond = cs ? { dose:cs.dose[2]||cs.dose[1], rest:cs.rest, cond:cs.cond, note:cs.note } : null;
+  const m=apReq().rh.meter_je_sprint; out.meter={ P4:['A','D'].map(w=>{ const d=tpCondDose('P4',w).dose; return d[0]*Number(d[1])*m; }), P5:['A'].map(w=>{ const d=tpCondDose('P5',w).dose; return d[0]*Number(d[1])*m; }), IN:(()=>{ const d=tpCondDose('IN','A').dose; return d[0]*Number(d[1])*m; })() };
   // 5) Spielabstand: hartes und normales Spiel, Einheit mit Feldslot 2 Tage danach
   let fieldDay=null; if(b4){ for(let i=0;i<28 && !fieldDay;i++){ const d=addDays(b4.start,i); const due=plDue(d);
       if(due.tpl){ const tt=plTemplate(due.block, due.tpl); if(tt && tt.slots.some(s=>s.tp==='field')) fieldDay={ d, tpl:due.tpl }; } } }
@@ -63,6 +64,7 @@ async def main():
         ('RB: Nacken 2×/Woche, Kontakt-Slot vorgezogen', r['rb']['neck'] == 2 and r['rb']['cc'] == 2),
         ('Edge: Get-off zuerst, L-Drill und fliegende Sprints als Kandidaten', r['de']['first'] == 'de_get_off' and r['de']['l'] and r['de']['fly']),
         ('Kondition: Serien × Sprints, 3 min Serienpause, Spielrhythmus-Hinweis', bool(r['cond']) and r['cond']['rest'] == [180, 180] and r['cond']['cond'] > 30 and 'Spielrhythmus' in r['cond']['note']),
+        ('Feste Grenze Sprintmeter (3.5): P4 ≤ 300, P5 ≤ 150, Saison ≤ 150', max(r['meter']['P4']) <= 300 and max(r['meter']['P5']) <= 150 and r['meter']['IN'] <= 150),
         ('Testtag mit Feldslot in P4 gefunden', bool(r.get('fieldDay'))),
         ('1 Tag nach Spiel: keine Sprints, keine Hauptübungen', g('g1').get('sprint') is False and g('g1').get('main') is False),
         ('2 Tage nach normalem Spiel (48 h): Sprints wieder erlaubt', g('g2n').get('sprint') is True),
@@ -73,7 +75,7 @@ async def main():
     ]
     bad = 0
     for n, ok in checks: print(('OK  ' if ok else 'FEHLER ') + n); bad += not ok
-    print('Kondition:', r['cond']); print('Schwelle:', r['thr1'])
+    print('Kondition:', r['cond'], 'Meter:', r['meter']); print('Schwelle:', r['thr1'])
     if errs: print('Seitenfehler:', errs); bad += 1
     print('Fehler:', bad); sys.exit(1 if bad else 0)
 
