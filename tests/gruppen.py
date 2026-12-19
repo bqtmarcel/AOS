@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Testprofile je Positionsgruppe (Roadmap M3.8) mit der echten Übungsdatenbank.
 
-Aufruf:  python tests/gruppen.py <Pfad zu AOS_Uebungsdatenbank.json> [--html vergleich.html]
+Aufruf:  python tests/gruppen.py <Pfad zu AOS_Uebungsdatenbank.json> [plan.json] [--html vergleich.html]
+Mit plan.json wird rules.uebungswahl übernommen (Übungswahl über Bewertung, Sessionplaner 21), ohne plant der Test wie vor M3.14.
 Die Datenbank liegt im privaten Datenrepo; der Test läuft dort als Action „Gruppentest“.
 Geprüft wird je Profil über alle Phasen (P1–P5, Saison): vollständige Einheiten, Gruppenregeln
 (Ausschlüsse, Pflichtübungen, Feldarbeit nur an Feldtagen, Sätze-Delta) und Modifikatoren (Einsteiger, Umsetzen, Körpergewicht).
@@ -12,6 +13,7 @@ from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DB = json.load(open(sys.argv[1], encoding='utf-8'))
 OUT = sys.argv[sys.argv.index('--html') + 1] if '--html' in sys.argv else None
+PLANFILE = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith('--') else None
 
 def pos(*a): return [{'id': 'p%d' % i, 'code': c, 'name': c, 'weight': w} for i, (c, w) in enumerate(a)]
 PROFILE = [  # Name, Positionen, Optionen
@@ -30,6 +32,7 @@ PLAN = {'name': 'Testplan', 'version': 'TEST', 'season': {'first_game': ['2027-0
         'phases': [{'id': 'P1', 'name': 'P1', 'start': '2026-11-16', 'end': '2026-12-06'}, {'id': 'P2', 'name': 'P2', 'start': '2026-12-07', 'end': '2027-01-10'},
                    {'id': 'P3', 'name': 'P3', 'start': '2027-01-11', 'end': '2027-02-07'}, {'id': 'P4', 'name': 'P4', 'start': '2027-02-08', 'end': '2027-03-07'},
                    {'id': 'P5', 'name': 'P5', 'start': '2027-03-08', 'end': '2027-03-21'}], 'blocks': [], 'games': [{'date': '2027-04-10'}, {'date': '2027-05-01'}]}
+if PLANFILE and 'uebungswahl' in json.load(open(PLANFILE, encoding='utf-8'))['rules']: PLAN['rules']['uebungswahl'] = json.load(open(PLANFILE, encoding='utf-8'))['rules']['uebungswahl']
 
 JS = """([plan, ex, pos, opt])=>{
   S=freshData(); S.profile.positions=pos; S.profile.trainingDays=opt.days||['MON','TUE','THU','FRI'];

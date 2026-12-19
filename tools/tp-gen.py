@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Überträgt die allgemeinen Gruppenregeln aus AOS_DATA/docs/AOS_Trainingspfade.json als Konstante TP in engine/aos-engine.js.
 Aufruf: python3 tools/tp-gen.py ../AOS_DATA/docs/AOS_Trainingspfade.json
-Nur allgemeine Regeln (Kandidaten, Dosierung, Pflicht, Ausschlüsse, Vorlagen) – keine persönlichen Werte."""
+Nur allgemeine Regeln (Kandidaten, Dosierung, Pflicht, Ausschlüsse, Vorlagen, Fähigkeits-Schwerpunkte) – keine persönlichen Werte."""
 import json, sys, re, pathlib
 tp = json.load(open(sys.argv[1], encoding='utf-8'))
 G = {}
@@ -9,7 +9,7 @@ for g in tp['gruppen']:
     d = g['dosierung']
     o = {'k': g['kandidaten'], 'sd': d['hauptuebungen_saetze_delta'], 'sf': d.get('gilt_fuer'), 'w': d['ergaenzung_wdh'], 'kf': d['kontakte_faktor'],
          'sprint': d['sprint'], 'p': [[x['uebung_oder_slot'], x['mal']] for x in g['pflicht_pro_woche']],
-         'x': [[x['uebung'], x['gilt_wenn']] for x in g['ausschluesse']], 'sp': g.get('slot_prio', {})}
+         'x': [[x['uebung'], x['gilt_wenn']] for x in g['ausschluesse']], 'sp': g.get('slot_prio', {}), 'f': g.get('schwerpunkte', {})}
     if g.get('varianten'):
         V = {}
         for vk, v in g['varianten'].items():
@@ -17,6 +17,7 @@ for g in tp['gruppen']:
             V[vk] = {k: v[k] for k in ('kontakte_faktor', 'hauptuebungen_saetze_delta', 'kandidaten_vorne') if k in v}
             if 'pflicht_zusatz' in v: V[vk]['p'] = [[x['uebung_oder_slot'], x['mal']] for x in v['pflicht_zusatz']]
             if 'ausschluesse_zusatz' in v: V[vk]['x'] = [x['uebung'] for x in v['ausschluesse_zusatz']]
+            if 'schwerpunkte_zusatz' in v: V[vk]['f'] = v['schwerpunkte_zusatz']
         o['v'] = V
     G[g['id']] = o
 S = {k: dict({'n': v['name'], 'r': v['rollen'], 'p': v['prio'], 'm': v.get('muster', [])}, **({'ph': v['phasen']} if 'phasen' in v else {})) for k, v in tp['slots'].items()}

@@ -17,7 +17,75 @@
    "warmup_min": 10,
    "leg_regions": [
     "knee"
-   ]
+   ],
+   "uebungswahl": {
+    "ab": "2026-12-19",
+    "gewicht_uebertrag": 1.0,
+    "rang_gewichte": [
+     1,
+     0.5,
+     0.25
+    ],
+    "ohne_schwerpunkt": 1,
+    "norm": 1.5,
+    "pflicht_vorrang": 2,
+    "phasen": {
+     "P1": {
+      "TISSUE-CAPACITY": 1.5,
+      "TRUNK": 1.25,
+      "UNILATERAL-FORCE": 1.25,
+      "SCAPULA": 1.25,
+      "ADDUCTOR": 1.25,
+      "POSTERIOR-CHAIN": 1.25,
+      "KNEE-RESILIENCE": 1.25
+     },
+     "P2": {
+      "MAX-FORCE": 1.5,
+      "UPPER-FORCE": 1.5,
+      "RELATIVE-STRENGTH": 1.25,
+      "CONTACT-STRENGTH": 1.25,
+      "STARTING-STRENGTH": 1.25,
+      "UNILATERAL-FORCE": 1.25
+     },
+     "P3": {
+      "RFD": 1.5,
+      "HIP-POWER": 1.5,
+      "VERTICAL-POWER": 1.25,
+      "HORIZONTAL-POWER": 1.25,
+      "FORCE-TRANSFER": 1.25,
+      "ACCEL": 1.25,
+      "STARTING-STRENGTH": 1.25
+     },
+     "P4": {
+      "ACCEL": 1.5,
+      "MAX-VELOCITY": 1.5,
+      "COD": 1.5,
+      "LATERAL-POWER": 1.5,
+      "RFD": 1.25,
+      "ROTATIONAL-POWER": 1.25,
+      "REPEAT-SPRINT": 1.25
+     },
+     "P5": {
+      "RFD": 1.25,
+      "ACCEL": 1.25,
+      "MAX-VELOCITY": 1.25,
+      "COD": 1.25
+     },
+     "IN": {
+      "TISSUE-CAPACITY": 1.25,
+      "RFD": 1.25,
+      "MAX-FORCE": 1.25
+     }
+    },
+    "frische": {
+     "phasen": [
+      "P5",
+      "IN"
+     ],
+     "abzug_H": 0.5
+    },
+    "einsteiger_abzug_H": 0.5
+   }
   },
   "phases": [
    {

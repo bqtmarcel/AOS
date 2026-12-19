@@ -20,7 +20,7 @@ Dieses Repo ist öffentlich: Hier stehen nur Aufgaben und Termine, keine persön
 | **0** | 17.–22.11.2026 | Vorbereitung | Zugänge da | 2 / 2 ✅ |
 | **M1** | 21.11.–06.12.2026 | Neue Basis: Datenbank, Login, Migration | AOS läuft wie heute, auf Supabase | 12 / 12 ✅ |
 | **M2** | 21.11.2026 | Engine personenneutral | persönliche Vorlieben nur noch im Profil | 6 / 6 ✅ |
-| **M3** | 21.11.2026 | Positionsgruppen | Planung für alle Positionen | 11 / 13 |
+| **M3** | 21.11.2026 | Positionsgruppen | Planung für alle Positionen | 12 / 14 |
 | **M4** | 28.12.2026–10.01.2027 | Einladungen, Onboarding, Datenschutz, Pilot | 3–5 Pilot-Athleten nutzen AOS | 16 / 20 |
 | **Start** | ab 11.01.2027 | Teamstart | alle eingeladenen Spieler | 0 / 2 |
 | **M5** | 11.–24.01.2027 | Coach-Übersicht | Coach sieht alle Athleten | 6 / 7 |
@@ -78,6 +78,7 @@ Dieses Repo ist öffentlich: Hier stehen nur Aufgaben und Termine, keine persön
 - [x] **M3.12** Gelernte Muster sind Optionen mit Abwägung: Einsatz nur bei passender Positionsgruppe (`gruppen_passung`), Erfahrung, Phase, Readiness und Kraftniveau (Kontrastpaare erst ab e1RM/Körpergewicht 1,5 Kniebeuge bzw. 1,0 Bank, wenn bekannt); je Einheit höchstens 2 zusätzliche Belastungsreize (bei niedriger Readiness 1), Rest entfällt mit Begründung; Evidenzstufe je Muster (`rules.gelernte_muster.abwaegung`, Sessionplaner 18.1). Geprüft mit Profilen RB/DE, WR, OL, QB, Einsteiger, Readiness 2 ✅ 24.11.2026
 - [ ] **M3.11** 👤 Erste Wochen mit den gelernten Mustern beobachten (Aufwärmen, Back-off-Lasten, Kontrastpaare in P3); Rückmeldung, welche Muster bleiben oder angepasst werden
 - [x] **M3.13** Anforderungsprofil je Positionsgruppe als Leitplanke (`AOS_DATA/docs/AOS_Anforderungsprofil.json`, 44 Quellen aus PubMed/Consensus, Evidenzstufe A–D, auf Amateure umgerechnet): LB mit mehr Höchstgeschwindigkeit und Oberschenkel-Prehab, RB mit mehr Kontaktkraft, Edge (DE) mit mehr Richtungswechsel und Tempo (Trainingspfade 2.2.0); Laufschwelle relativ zur eigenen Höchstgeschwindigkeit; 48/72 h Abstand nach Spielen; Kondition im Spielrhythmus (Sessionplaner 20). Test `tests/anforderungsprofil.py` (Action „Gruppentest“) ✅ 19.12.2026
+- [x] **M3.14** Übungswahl über Bewertung statt Listenreihenfolge (Sessionplaner 21, `planner/plan.json → rules.uebungswahl`): je Kandidat Gruppenrelevanz + Übertragswert auf die gewichteten Fähigkeiten der Positionsgruppe (Trainingspfade `schwerpunkte`, Mischung nach Anteil) × Phasenschwerpunkt − Abzüge (Maschine; Ermüdung in Peak/Saison und für Einsteiger) + Vorrang aus Regeln (Pflicht im Stamm-Slot, Einsteiger, Verletzung, Mobilität, Größe, Sprintprofil) + Rangbonus der Liste; eigene Vorlieben nur bei Gleichstand. Hauptübungen, Ausschlüsse, Rotation, Pflicht und feste Grenzen unverändert; jede Übung trägt eine Begründung („Warum diese Übung“ in den Hinweisen). Gilt ab Blöcken mit Beginn ab 19.12.2026 und für laufende Blöcke ohne Protokoll davor. Vorher/Nachher mit 9 Testprofilen: 22 % der Ergänzungs- und Power-Übungen anders, alle Prüfungen grün (`tests/uebungswahl.py`, Action „Gruppentest“) ✅ 19.12.2026
 
 Hinweis: Bestehende Profile planen weiter mit den bisherigen Vorlagen, bis der Athlet umstellt. Alter, Verletzungen, Mobilitäts-Screen und Zeit pro Einheit aus den Trainingspfaden kommen mit dem Onboarding (M4.2).
 
