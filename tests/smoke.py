@@ -86,7 +86,7 @@ FLOW = """(async()=>{
   { const kp=clone(S.profile); const setP=(...a)=>{ S.profile.positions=a.map(([c,w],i)=>({id:'q'+i,code:c,name:c,weight:w})); };
     S.profile.experience='fortgeschritten'; S.profile.cleanSafe=true; S.profile.injuries=[]; S.profile.mobility={}; S.profile.birthYear=null; S.profile.extLoad=false; S.profile.weightGoal='halten'; S.profile.heightCm=null; const kbw=clone(S.bodyweight); S.bodyweight=[];
     setP(['QB',100]); let C=tpContext(); const qb=C.excl.has('bb_push_press') && C.excl.has('dips') && C.req.band_external_rotation===3;
-    setP(['RB',70],['DE',30]); C=tpContext(); const rb=C.req.nordic_hamstring===2 && C.req.neck_plate_isometric===1 && C.req.carry_contact===1 && C.req.copenhagen_plank===1 && C.kf===1 && C.label==='RB 70 % / DL 30 %'; const rbInfo=JSON.stringify({req:C.req,kf:C.kf,label:C.label,age:C.age,by:S.profile.birthYear,bw:bwNow()});
+    setP(['RB',70],['DE',30]); C=tpContext(); const rb=C.req.nordic_hamstring===2 && C.req.neck_plate_isometric===2 && C.req.carry_contact===1 && C.req.copenhagen_plank===1 && C.kf===1 && C.label==='RB 70 % / DL 30 %'; const rbInfo=JSON.stringify({req:C.req,kf:C.kf,label:C.label,age:C.age,by:S.profile.birthYear,bw:bwNow()});
     setP(['WR',100]); C=tpContext(); const wr=C.setsDelta('main_squat','P3')===-1 && C.setsDelta('main_push','P3')===0;
     setP(['T',60],['WR',40]); C=tpContext(); const mix=C.setsDelta('main_squat','P3')===0 && C.setsDelta('main_squat','P2')===1;
     S.profile.experience='einsteiger'; S.profile.cleanSafe=false; setP(['DT',100]); C=tpContext(); const ein=C.excl.has('power_clean') && C.excl.has('hang_power_clean') && C.excl.has('depth_jump') && Math.abs(C.kf-0.5)<1e-9;
