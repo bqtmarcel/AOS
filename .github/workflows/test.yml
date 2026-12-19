@@ -26,12 +26,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Cache-Version in sw.js passt zu index.html
+      - name: Cache-Version in sw.js passt zu index.html + Engine
         run: |
-          soll="aos-$(sha1sum index.html | cut -c1-12)"
+          soll="aos-$(cat index.html engine/aos-engine.js | sha1sum | cut -c1-12)"
           ist=$(grep -o "aos-[0-9a-f]*" sw.js | head -1)
           echo "sw.js: $ist · erwartet: $soll"
           if [ "$ist" != "$soll" ]; then
             echo "::error file=sw.js::Cache-Version veraltet. Setze in sw.js: const CACHE = '$soll';"
             exit 1
           fi
+      - name: Server-Modul der Engine aktuell (Coach-Chat)
+        run: python3 tools/engine-gen.py --check

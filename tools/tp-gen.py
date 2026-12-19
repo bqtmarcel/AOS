@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Überträgt die allgemeinen Gruppenregeln aus AOS_DATA/docs/AOS_Trainingspfade.json als Konstante TP in index.html.
+"""Überträgt die allgemeinen Gruppenregeln aus AOS_DATA/docs/AOS_Trainingspfade.json als Konstante TP in engine/aos-engine.js.
 Aufruf: python3 tools/tp-gen.py ../AOS_DATA/docs/AOS_Trainingspfade.json
 Nur allgemeine Regeln (Kandidaten, Dosierung, Pflicht, Ausschlüsse, Vorlagen) – keine persönlichen Werte."""
 import json, sys, re, pathlib
@@ -47,11 +47,11 @@ M['aussen'] = {'sd': Mo['aussenbelastung']['koerperlich_harter_beruf_oder_schich
 j = lambda x: json.dumps(x, ensure_ascii=False, separators=(',', ':'))
 body = ('const TP={ version:' + j(tp['version']) + ',\n  slots:' + j(S) + ',\n  vorlagen:' + j(V) + ',\n  mod:' + j(M) + ',\n  gruppen:{\n' +
         ',\n'.join('    ' + k + ':' + j(v) for k, v in G.items()) + '\n  } };')
-p = pathlib.Path(__file__).resolve().parent.parent / 'index.html'
+p = pathlib.Path(__file__).resolve().parent.parent / 'engine' / 'aos-engine.js'
 s = p.read_text(encoding='utf-8')
 a, b = '/* TP-BEGIN (tools/tp-gen.py) */', '/* TP-END */'
 if a in s:
     s = re.sub(re.escape(a) + r'.*?' + re.escape(b), lambda m: a + '\n' + body + '\n' + b, s, flags=re.S)
     p.write_text(s, encoding='utf-8'); print('TP aktualisiert (Trainingspfade ' + tp['version'] + ')')
 else:
-    print('Marker fehlen in index.html'); sys.exit(1)
+    print('Marker fehlen in engine/aos-engine.js'); sys.exit(1)

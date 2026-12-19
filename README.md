@@ -1,13 +1,13 @@
 # AOS – Athlete Operating System
 
-Trainings- und Ernährungssystem für die Spieler der Red Tigers als Web-App (PWA): eine footballspezifische S&C-Coaching-Engine, die für jeden Athleten vollautomatisch plant – Übungen, Varianten, Sätze, Wiederholungen, Lasten und Phasen – passend zu Position, Ausstattung, Trainingsstand und eigenen Protokollen. Regelbasiert, ohne Sprachmodell.
+Trainings- und Ernährungssystem für die Spieler der Red Tigers als Web-App (PWA): eine footballspezifische S&C-Coaching-Engine, die für jeden Athleten vollautomatisch plant – Übungen, Varianten, Sätze, Wiederholungen, Lasten und Phasen – passend zu Position, Ausstattung, Trainingsstand und eigenen Protokollen. Regelbasiert; im **Coach-Chat** übersetzt ein Sprachmodell nur Text in Engine-Befehle, planen tut weiter die Engine.
 Läuft auf dem iPhone (Safari „Zum Home-Bildschirm“) und im Browser am Laptop, auch offline.
 
 ## Aufbau
 
 | Ort | Sichtbarkeit | Inhalt |
 |---|---|---|
-| `bqtmarcel/AOS` (dieses Repo) | öffentlich, GitHub Pages | App-Code `index.html`, Service Worker, Manifest, Icons, Supabase-Struktur (`supabase/`), Tests, Werkzeuge, Roadmap |
+| `bqtmarcel/AOS` (dieses Repo) | öffentlich, GitHub Pages | App-Code `index.html`, Engine `engine/aos-engine.js` (auch auf dem Server), Service Worker, Manifest, Icons, Supabase-Struktur (`supabase/`), Tests, Werkzeuge, Roadmap |
 | Supabase (Projekt in Frankfurt) | privat, Login per Einladung | Daten aller Athleten (`records`), Profile und Rollen (`profiles`), Teamdaten (`team_season`), Ranglisten |
 | `bqtmarcel/AOS_DATA` | **privat** | Planerregeln (`planner/`), Übungs-, Lebensmittel- und Rezeptdatenbank (`db/`), Spezifikationen (`docs/`), Push-Versand, wöchentliches Backup der Datenbank, Archiv des alten Datenstands |
 
@@ -42,9 +42,15 @@ Die Rechte erzwingt die Datenbank (Row Level Security, `supabase/migrations/`), 
 ## Planung
 
 - Sessionplaner und Football-Progressionsmodell: Phasen P1–P5 und Saison, Wochenwellen, Hauptübungen über geschätztes 1RM, Autoregulation, automatische Entlastung, Tests (Spezifikation in `AOS_DATA/docs`).
-- Positionsgruppen OL, DL, LB, TE, RB, WR, DB, QB mit Haupt- und Nebenposition: Regeln `TP` in `index.html`, erzeugt aus `AOS_DATA/docs/AOS_Trainingspfade.json` mit `tools/tp-gen.py`.
+- Positionsgruppen OL, DL, LB, TE, RB, WR, DB, QB mit Haupt- und Nebenposition: Regeln `TP` in `engine/aos-engine.js`, erzeugt aus `AOS_DATA/docs/AOS_Trainingspfade.json` mit `tools/tp-gen.py`.
 - Teamdaten (Saisonstart, Phasenkalender, Feldtraining, Spiele) gelten für alle und kommen aus `team_season`; der Countdown zeigt bei allen dasselbe Spiel.
 - Einheiten dauern höchstens 70 Minuten; fallen Einheiten weg, verteilt AOS den Wochenumfang neu. AOS lernt je Athlet Dauer und Pausen mit.
+
+## Coach-Chat
+
+- Training → „Frag den Coach“: Fragen zum Plan und Änderungen in normaler Sprache. Die Supabase-Funktion `coach` übersetzt sie mit einem Sprachmodell in Engine-Werkzeuge; jede Änderung kommt als Vorschlag mit Vorschau und wird erst mit „Übernehmen“ wirksam.
+- Einschalten je Athlet im Profil. Verlauf 90 Tage im eigenen Konto, Coach und Admin sehen ihn nicht. Schlüssel des Sprachmodells nur als Secret auf dem Server.
+- Konzept, Datenschutz und Kosten: `AOS_DATA/docs/AOS_Coach_Chat_Architektur.md`.
 
 ## Team
 

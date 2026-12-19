@@ -258,6 +258,7 @@ async def supabase_test(browser):
     db = {}   # key -> {data, updated_at, deleted}
     other = '00000000-0000-4000-a000-0000000000bb'
     team = {'patched': [], 'invites': [], 'rank': {}, 'season': {'games': []}, 'roles': ['athlete', 'admin']}
+    coach = {'calls': [], 'status': []}
     sent = {'otp': 0}
     async def sbr(route):
         req = route.request; url = req.url; path = url.split('.supabase.co')[1]
@@ -308,6 +309,12 @@ async def supabase_test(browser):
         if path.startswith('/rest/v1/team_season'):
             if req.method == 'PATCH': team['season'] = json.loads(req.post_data)['data']; return await route.fulfill(status=204, body='')
             return await route.fulfill(status=200, json=[{'data': team['season'], 'updated_at': '2026-11-21T10:00:00Z'}])
+        if path.startswith('/functions/v1/coach'):   # Coach-Chat: Funktion nachgebaut (Antwort + Vorschlag „Tag frei“ für morgen)
+            b = json.loads(req.post_data); coach['calls'].append(b)
+            return await route.fulfill(status=200, json={'antwort': 'Morgen fällt aus – AOS verteilt den Rest der Woche. Bestätige unten.', 'nachricht_id': 2,
+                'vorschlag': {'id': 7, 'aktion': 'tag_frei', 'parameter': {'datum': coach['morgen']}, 'vorschau': ['Morgen → frei'], 'begruendungen': ['Zusammenlegen nur innerhalb der Körperhälfte']}})
+        if path.startswith('/rest/v1/coach_vorschlaege') and req.method == 'PATCH':
+            coach['status'].append(json.loads(req.post_data)); return await route.fulfill(status=204, body='')
         if path.startswith('/rest/v1/'):
             return await route.fulfill(status=200, json=[])
         return await route.fulfill(status=404, json={})
@@ -381,6 +388,25 @@ async def supabase_test(browser):
     if not team['patched'] or 'coach' not in team['patched'][-1].get('roles', []): errors.append('Admin: Rolle Coach wurde nicht gesetzt')
     await page.fill('#tc-date', '2027-04-10'); await page.fill('#tc-title', 'Testgegner'); await page.click('[data-act="tcAdd"]'); await page.wait_for_timeout(300)
     if not any(g.get('date') == '2027-04-10' for g in team['season'].get('games', [])): errors.append('Teamkalender: Spiel wurde nicht gespeichert')
+    # Coach-Chat (Roadmap C4): Einschalten, Nachricht, Vorschlag übernehmen mit derselben Engine-Aktion
+    db['profile:_']['updated_at'] = '2026-01-01T00:00:00.000Z'   # Profil des „anderen Geräts“ nicht mehr aus der Zukunft
+    coach['morgen'] = await page.evaluate("addDays(todayISO(),1)")
+    await page.evaluate("()=>{ closeDlg(); ui.view='training'; render(); }")
+    if not await page.query_selector('[data-act="coachOpen"]'): errors.append('Coach-Chat: Einstieg in Training fehlt')
+    else:
+        await page.click('[data-act="coachOpen"]'); await page.wait_for_timeout(200)
+        if not await page.query_selector('#dlg [data-act="coachToggle"]'): errors.append('Coach-Chat: ausgeschaltet ohne Einschalten-Knopf')
+        await page.click('#dlg [data-act="coachToggle"]'); await page.wait_for_timeout(300)
+        if not await page.evaluate("S.profile.coachChat && S.profile.coachChat.an"): errors.append('Coach-Chat: Einschalten nicht gespeichert')
+        await page.fill('#co-text', 'Morgen kann ich nicht'); await page.click('#dlg [data-act="coachSend"]'); await page.wait_for_timeout(400)
+        if not coach['calls'] or set(coach['calls'][0].keys()) != {'text'}: errors.append('Coach-Chat: Anfrage an die Funktion falsch: ' + str(coach['calls'][:1]))
+        if not await page.query_selector('#dlg [data-act="coachTake"]'): errors.append('Coach-Chat: Vorschlagskarte fehlt')
+        else:
+            await page.click('#dlg [data-act="coachTake"]'); await page.wait_for_timeout(300)
+            d = await page.evaluate("S.suggestionDecisions['sched|'+addDays(todayISO(),1)]||null")
+            if not d or d.get('status') != 'geändert' or d.get('tpl') is not None: errors.append('Coach-Chat: Übernehmen hat den Tag nicht frei gesetzt: ' + str(d))
+            if not coach['status'] or coach['status'][-1].get('status') != 'angenommen': errors.append('Coach-Chat: Status „angenommen“ nicht gemeldet')
+        await page.evaluate("()=>closeDlg()")
     # Abmelden: Daten bleiben auf dem Gerät
     await page.evaluate("()=>{ sb.sess=null; sbStore(); render(); }")
     if await page.evaluate("S.profile.name") != 'anderes Gerät': errors.append('Supabase: Daten nach dem Abmelden weg')

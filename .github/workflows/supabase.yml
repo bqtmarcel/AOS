@@ -77,6 +77,25 @@ jobs:
       - name: Erinnerungs-Funktion bereitstellen (Push, stündlich per pg_cron)
         # Schlüssel liegen im Supabase Vault; die Funktion prüft das Aufruf-Geheimnis selbst.
         run: supabase functions deploy erinnerungen --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
+      - name: Coach-Funktion bereitstellen (Coach-Chat, Roadmap C4)
+        # Engine-Modul muss zur App passen (tools/engine-gen.py). Den Schlüssel des Sprachmodells setzt die Action nur,
+        # wenn das GitHub-Secret ANTHROPIC_API_KEY existiert; ohne Schlüssel antwortet die Funktion „noch nicht eingerichtet“.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python3 tools/engine-gen.py --check
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "::add-mask::$ANTHROPIC_API_KEY"
+            supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" --yes ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" >/dev/null
+          else
+            echo "::notice::GitHub-Secret ANTHROPIC_API_KEY fehlt – Coach-Chat bleibt bis dahin ohne Sprachmodell."
+          fi
+          supabase functions deploy coach --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
+      - name: Coach-Funktion geschützt?
+        run: |
+          code=$(curl -s -o /tmp/co.json -w '%{http_code}' -X POST "https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/coach" -H "apikey: sb_publishable_Cvqcna518s5NdlUahoIHcw_TRPfBMXZ" -H "Content-Type: application/json" -d '{"text":"test"}')
+          cat /tmp/co.json; echo
+          if [ "$code" != "401" ]; then echo "::error::Coach-Funktion antwortet ohne Anmeldung mit HTTP $code (erwartet 401)"; exit 1; fi
       - name: Admin-Funktion erreichbar und geschützt?
         run: |
           code=$(curl -s -o /tmp/fn.json -w '%{http_code}' -X POST "https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/admin" -H "apikey: sb_publishable_Cvqcna518s5NdlUahoIHcw_TRPfBMXZ" -H "Content-Type: application/json" -d '{"action":"invite","email":"x@test.invalid"}')

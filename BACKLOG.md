@@ -105,4 +105,4 @@ Aufwand: **S** = unter 1 Stunde · **M** = einige Stunden · **L** = mehr als ei
 
 | Nr. | Was | Nutzen | Status | Aufwand |
 |---|---|---|---|---|
-| Z1 | **Chat in der App**: Athlet beschreibt Änderungen in normaler Sprache („Donnerstag geht nicht“, „Schulter zwickt“, „heute nur 45 min“). Ein Sprachmodell übersetzt das nur in die vorhandenen Engine-Aktionen, die Engine plant weiter regelbasiert, Änderung wird angezeigt und bestätigt. Braucht Server (Schlüssel nicht in der öffentlichen App) und verursacht laufende API-Kosten; frühestens nach dem Mehrbenutzerbetrieb | Planung anpassen ohne Menüs | ⏸ zurückgestellt (20.11.2026) – derzeit nicht gewünscht | L |
+| Z1 | **Chat in der App**: Athlet beschreibt Änderungen in normaler Sprache („Donnerstag geht nicht“, „Schulter zwickt“, „heute nur 45 min“). Ein Sprachmodell übersetzt das nur in die vorhandenen Engine-Aktionen, die Engine plant weiter regelbasiert, Änderung wird angezeigt und bestätigt. Braucht Server (Schlüssel nicht in der öffentlichen App) und verursacht laufende API-Kosten; frühestens nach dem Mehrbenutzerbetrieb | Planung anpassen ohne Menüs | ✅ umgesetzt als Coach-Chat (Roadmap C, 19.12.2026) | L |

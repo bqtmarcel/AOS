@@ -4,7 +4,7 @@ Stand: 19.12.2026 · Version 1
 Fachliche Details: Mehrbenutzer-Spezifikation v1.8 in `AOS_DATA/docs` (Rollen, Datenmodell, Positionsgruppen, Onboarding und Einstieg, Coach-Übersicht, Ranglisten mit AOS-Kraftindex, Datenschutz).
 Dieses Repo ist öffentlich: Hier stehen nur Aufgaben und Termine, keine persönlichen Werte.
 
-**Leitbild:** AOS ist eine footballspezifische S&C-Coaching-KI für die Spieler der Red Tigers. Eine regelbasierte Engine plant für jeden Athleten vollautomatisch, abgestimmt auf seine Position und seine Daten. Kein Sprachmodell, die App bleibt kompakt. Der Coach sieht alles, greift aber nicht in die Planung ein.
+**Leitbild:** AOS ist eine footballspezifische S&C-Coaching-KI für die Spieler der Red Tigers. Eine regelbasierte Engine plant für jeden Athleten vollautomatisch, abgestimmt auf seine Position und seine Daten. Im Coach-Chat übersetzt ein Sprachmodell nur Text in Engine-Befehle – planen tut weiter die Engine (seit 19.12.2026). Die App bleibt kompakt. Der Coach sieht alles, greift aber nicht in die Planung ein.
 
 ## So wird die Liste geführt
 
@@ -27,6 +27,7 @@ Dieses Repo ist öffentlich: Hier stehen nur Aufgaben und Termine, keine persön
 | **M6** | 25.01.–07.02.2027 | Ranglisten mit AOS-Kraftindex | erste Ranglisten nach der Testwoche Anfang Februar | 6 / 7 |
 | **Stopp** | 01.03.–21.03.2027 | Funktionsstopp bis zum ersten Spiel | nur Fehlerbehebungen | – |
 | **E** | ab 19.12.2026 | Evidenz-System | neues Trainingswissen nur nach Freigabe in die Planung | 6 / 7 |
+| **C** | ab 19.12.2026 | Coach-Chat „Engine entscheidet, Chat übersetzt“ | Athleten fragen und planen per Text um, AOS plant | 6 / 10 |
 | später | ab Saison | Nachrichten Coach → Athlet prüfen; alten GitHub-Token löschen | Entscheidung, ob nötig | 0 / 2 |
 
 **Leitlinien:** Große Umstellungen nur am Wochenende und an einem Phasenwechsel, damit das laufende Training nicht gestört wird. Teamstart mit Beginn des Feldtrainings im Jänner. Ab 01.03.2027 keine neuen Funktionen mehr.
@@ -139,6 +140,21 @@ Neues Trainingswissen wird laufend gesucht und geprüft, ändert die Planung abe
 - [x] **E.5** Testlauf von Hand: Beschleunigung 0–10 m für RB/WR/DB → Vorschlag EV-2026-12-01 und Issue #1 im Datenrepo ✅ 19.12.2026
 - [x] **E.6** Projektdokumente im Claude-Projekt „AOS“ aktualisiert (Quellen-Index, Evidenzcheck) ✅ 19.12.2026
 - [ ] **E.7** 👤 Laufend: Vorschläge im Issue annehmen, ablehnen oder zurückstellen; angenommene in einer eigenen Session umsetzen lassen
+
+## C · Coach-Chat (ab 19.12.2026)
+
+Konzept und Datenschutz: `AOS_DATA/docs/AOS_Coach_Chat_Architektur.md`. Entscheidungen Marcel (19.12.2026): Engine als zweite Datei neben `index.html`, Vorstand hat zugestimmt, API-Kosten trägt Marcel, auch Spieler unter 18 dürfen den Chat nutzen (Einschalten je Athlet im Profil).
+
+- [x] **C1** Engine nach `engine/aos-engine.js` ausgelagert (Zeilen 1:1 aus `index.html`); Server-Modul `supabase/functions/_shared/aos-engine.mjs` per `tools/engine-gen.py`. Prüfung: Simulation über eine Saison mit 8 Testprofilen (640 Einheiten) im Browser vorher = nachher = Server-Modul (`tests/engine.py`, `tests/engine.mjs`) ✅ 19.12.2026
+- [x] **C2** Engine-Aktionen `aosAktion` (Tag frei, verschieben, wie geplant, Tagesform/Einheit anlegen, Zeit pro Einheit, Trainingstage, Termin, Feldtraining) – dieselbe Funktion rechnet den Vorschlag auf dem Server und übernimmt ihn in der App ✅ 19.12.2026
+- [x] **C3** Tabellen `coach_messages`, `coach_vorschlaege`, `coach_nutzung`, Einstellungen `ref_docs.coach_config`, nächtliches Aufräumen (90 Tage); Chats liest nur der Athlet selbst (Test `supabase/tests/coach.test.sql`) ✅ 19.12.2026
+- [x] **C4** Supabase-Funktion `coach`: 8 Werkzeuge zum Fragen, 8 Vorschlags-Werkzeuge, Zahlenprüfung, Tageslimit, Monatsbudget, Daten mit dem Token des Athleten (Tests `tests/coach.mjs`, `tests/coach-funktion.mjs`) ✅ 19.12.2026
+- [x] **C5** Chat in der App: Training → „Frag den Coach“, Profil → Coach-Chat (Einschalten, Datenschutzhinweis, Verlauf löschen), Vorschlagskarte mit „Übernehmen“; Klicktest ✅ 19.12.2026
+- [x] **C6** Action „Datenbank“ stellt `coach` bereit und prüft den Schutz; Action „Gruppentest“ vergleicht Browser und Server-Modul ✅ 19.12.2026
+- [ ] **C7** 👤 API-Schlüssel bei Anthropic anlegen (console.anthropic.com, Guthaben + Ausgabenlimit), als GitHub-Secret `ANTHROPIC_API_KEY` in `bqtmarcel/AOS` eintragen, Action „Datenbank“ erneut starten
+- [ ] **C8** Pilot mit Marcels Konto: typische Sätze durchprobieren (Tag fällt aus, weniger Zeit, Beschwerden, „warum diese Last?“), Antworten und Vorschläge prüfen
+- [ ] **C9** Prüfsatz mit echtem Modell (≈ 60 Sätze, Ziel ≥ 95 % richtiges Werkzeug, 0 erfundene Zahlen) als Action
+- [ ] **C10** Freigabe fürs Team nach dem Pilot (Hinweis an die Spieler: Einschalten im Profil)
 
 ## Später
 

@@ -1,9 +1,9 @@
 /* AOS Service Worker – speichert nur die App-Dateien für den Offline-Start.
    Daten (Supabase, Lebensmitteldatenbanken) laufen nicht über den Service Worker: fremde Adressen werden nicht zwischengespeichert. */
-const CACHE = 'aos-324b30c0c91f';
+const CACHE = 'aos-f77dfe5fdb23';
 // Übungsbilder: eigener Speicher, der App-Updates überdauert (Bilder ändern sich nicht). Gespeichert wird beim ersten Anzeigen.
 const IMG_CACHE = 'aosimg-v1';
-const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './img/tiger.png?v=1', './img/t.png?v=1'];
+const FILES = ['./', './index.html', './engine/aos-engine.js', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './img/tiger.png?v=1', './img/t.png?v=1'];
 
 self.addEventListener('install', e => {
   // cache:'reload' umgeht den Browser-Cache, damit wirklich die neue Version gespeichert wird
@@ -23,6 +23,17 @@ self.addEventListener('fetch', e => {
         if (net && net.ok) { const c = await caches.open(CACHE); c.put('./index.html', net.clone()); return net; }
         throw new Error('bad');
       } catch (err) { return (await caches.match('./index.html')) || fetch(req); }
+    })());
+    return;
+  }
+  if (new URL(req.url).pathname.endsWith('/engine/aos-engine.js')) {
+    // Engine wie die Seite selbst: online immer aktuell (passt zur neuen index.html), offline gespeicherte Version
+    e.respondWith((async () => {
+      try {
+        const net = await Promise.race([fetch(req, { cache: 'no-store' }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))]);
+        if (net && net.ok) { const c = await caches.open(CACHE); c.put('./engine/aos-engine.js', net.clone()); return net; }
+        throw new Error('bad');
+      } catch (err) { return (await caches.match('./engine/aos-engine.js')) || fetch(req); }
     })());
     return;
   }

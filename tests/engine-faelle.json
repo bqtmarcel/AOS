@@ -1,0 +1,213 @@
+{
+ "hinweis": "Testprofile für den Engine-Vergleich (tests/engine.py, tests/engine.mjs). Keine persönlichen Werte.",
+ "today": "2026-12-21",
+ "from": "2026-11-16",
+ "to": "2027-04-20",
+ "plan": {
+  "name": "Testplan",
+  "version": "TEST",
+  "season": {
+   "first_game": [
+    "2027-03-21"
+   ]
+  },
+  "rules": {
+   "pain_threshold": 3,
+   "max_session_min": 70,
+   "warmup_min": 10,
+   "leg_regions": [
+    "knee"
+   ]
+  },
+  "phases": [
+   {
+    "id": "P1",
+    "name": "P1",
+    "start": "2026-11-16",
+    "end": "2026-12-06"
+   },
+   {
+    "id": "P2",
+    "name": "P2",
+    "start": "2026-12-07",
+    "end": "2027-01-10"
+   },
+   {
+    "id": "P3",
+    "name": "P3",
+    "start": "2027-01-11",
+    "end": "2027-02-07"
+   },
+   {
+    "id": "P4",
+    "name": "P4",
+    "start": "2027-02-08",
+    "end": "2027-03-07"
+   },
+   {
+    "id": "P5",
+    "name": "P5",
+    "start": "2027-03-08",
+    "end": "2027-03-21"
+   }
+  ],
+  "blocks": [],
+  "games": [
+   {
+    "date": "2027-04-10"
+   },
+   {
+    "date": "2027-05-01"
+   }
+  ]
+ },
+ "profiles": [
+  {
+   "name": "OL Tackle 3 Tage",
+   "pos": [
+    [
+     "T",
+     100
+    ]
+   ],
+   "kg": 128,
+   "days": [
+    "MON",
+    "WED",
+    "FRI"
+   ],
+   "tests": [
+    {
+     "name": "Kniebeuge",
+     "value": 180
+    },
+    {
+     "name": "Bankdrücken",
+     "value": 130
+    }
+   ]
+  },
+  {
+   "name": "DL Defensive Tackle",
+   "pos": [
+    [
+     "DT",
+     100
+    ]
+   ],
+   "kg": 140,
+   "clean": true,
+   "exp": "erfahren"
+  },
+  {
+   "name": "LB 60 / TE 40",
+   "pos": [
+    [
+     "MLB",
+     60
+    ],
+    [
+     "TE",
+     40
+    ]
+   ],
+   "days": [
+    "MON",
+    "WED",
+    "FRI"
+   ],
+   "clean": true,
+   "exp": "erfahren",
+   "min": 45
+  },
+  {
+   "name": "RB 70 / DE 30",
+   "pos": [
+    [
+     "RB",
+     70
+    ],
+    [
+     "DE",
+     30
+    ]
+   ],
+   "clean": true,
+   "exp": "erfahren",
+   "kg": 92,
+   "tests": [
+    {
+     "name": "Kniebeuge",
+     "value": 150
+    },
+    {
+     "name": "Bankdrücken",
+     "value": 110
+    },
+    {
+     "name": "Trap Bar Deadlift",
+     "value": 190
+    }
+   ]
+  },
+  {
+   "name": "WR Home Gym",
+   "pos": [
+    [
+     "WR",
+     100
+    ]
+   ],
+   "kg": 80
+  },
+  {
+   "name": "CB Feld Mo/Do",
+   "pos": [
+    [
+     "CB",
+     100
+    ]
+   ],
+   "field": [
+    1,
+    4
+   ],
+   "clean": true
+  },
+  {
+   "name": "QB Einsteiger 2 Tage",
+   "pos": [
+    [
+     "QB",
+     100
+    ]
+   ],
+   "exp": "einsteiger",
+   "days": [
+    "TUE",
+    "FRI"
+   ]
+  },
+  {
+   "name": "WR Hamstring 36 J",
+   "pos": [
+    [
+     "WR",
+     100
+    ]
+   ],
+   "inj": [
+    "hamstring"
+   ],
+   "by": 1990,
+   "field": [
+    1,
+    4
+   ],
+   "mob": {
+    "overhead": false
+   },
+   "clean": true
+  }
+ ]
+}
