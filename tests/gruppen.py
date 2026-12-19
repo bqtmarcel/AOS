@@ -5,7 +5,7 @@ Aufruf:  python tests/gruppen.py <Pfad zu AOS_Uebungsdatenbank.json> [plan.json]
 Mit plan.json wird rules.uebungswahl übernommen (Übungswahl über Bewertung, Sessionplaner 21), ohne plant der Test wie vor M3.14.
 Die Datenbank liegt im privaten Datenrepo; der Test läuft dort als Action „Gruppentest“.
 Geprüft wird je Profil über alle Phasen (P1–P5, Saison): vollständige Einheiten, Gruppenregeln
-(Ausschlüsse, Pflichtübungen, Feldarbeit nur an Feldtagen, Sätze-Delta) und Modifikatoren (Einsteiger, Umsetzen, Körpergewicht).
+(Ausschlüsse, Pflichtübungen, kein Feldtraining, Sätze-Delta) und Modifikatoren (Einsteiger, Umsetzen, Körpergewicht).
 Mit --html entsteht die Vergleichsansicht P2–P5 der Testprofile nebeneinander (M3.9). Keine persönlichen Werte."""
 import asyncio, json, pathlib, sys, html as H
 from playwright.async_api import async_playwright
@@ -23,9 +23,9 @@ PROFILE = [  # Name, Positionen, Optionen
     ('TE · Tight End', pos(('TE', 100)), {'clean': True}),
     ('RB 70 / DE 30', pos(('RB', 70), ('DE', 30)), {'clean': True, 'exp': 'erfahren', 'kg': 92}),
     ('WR · Home Gym, Umsetzen unsicher', pos(('WR', 100)), {'kg': 80}),
-    ('DB · Cornerback, Feld Mo/Do', pos(('CB', 100)), {'field': [1, 4], 'clean': True}),
+    ('DB · Cornerback', pos(('CB', 100)), {'clean': True}),
     ('QB · Einsteiger, 2 Tage', pos(('QB', 100)), {'exp': 'einsteiger', 'days': ['TUE', 'FRI']}),
-    ('WR · Hamstring-Verletzung, 36 Jahre, Feld Mo/Do, Überkopf eingeschränkt', pos(('WR', 100)), {'inj': ['hamstring'], 'by': 1990, 'field': [1, 4], 'mob': {'overhead': False}, 'clean': True}),
+    ('WR · Hamstring-Verletzung, 36 Jahre, Überkopf eingeschränkt', pos(('WR', 100)), {'inj': ['hamstring'], 'by': 1990, 'mob': {'overhead': False}, 'clean': True}),
 ]
 # Neutraler Saisonplan (Phasen wie im Sessionplaner, Daten frei gewählt)
 PLAN = {'name': 'Testplan', 'version': 'TEST', 'season': {'first_game': ['2027-03-21']}, 'rules': {'pain_threshold': 3, 'max_session_min': 70, 'warmup_min': 10, 'leg_regions': ['knee']},
@@ -39,7 +39,6 @@ JS = """([plan, ex, pos, opt])=>{
   if(opt.inj) S.profile.injuries=opt.inj; if(opt.by) S.profile.birthYear=opt.by; if(opt.mob) S.profile.mobility=opt.mob;
   if(opt.exp) S.profile.experience=opt.exp; if(opt.clean!=null) S.profile.cleanSafe=opt.clean;
   S.bodyweight=[{id:'b1',date:'2026-11-10',kg:opt.kg||90}];
-  if(opt.field) S.profile.locations.forEach(l=>{ if(l.id==='loc-field') l.days=opt.field; });
   syncInit(); ensureProfileDefaults(); refSet(plan, ex, '', {nut:null,food:null,recipes:null});
   const C=tpContext(); const err=[]; const nm=id=>(REF.exMap[id]||{}).name_de||id;
   const blocks=REF.plan.blocks.map(b=>{ const wk=b.phase==='IN'?1:2;
@@ -48,7 +47,7 @@ JS = """([plan, ex, pos, opt])=>{
       if(t.id!=='IN2' && !sl.some(s=>s.role==='main')) err.push(b.phase+' '+t.id+': keine Hauptübung');
       const ids=sl.map(s=>s.candidates[0]); if(new Set(ids).size<ids.length) err.push(b.phase+' '+t.id+': Übung doppelt');
       sl.forEach(s=>{ const id=s.candidates[0]; if(C.excl.has(id)) err.push(b.phase+' '+t.id+': ausgeschlossen '+id+' ('+C.why[id]+')');
-        if(s.tp==='field'){ const d=Object.keys(b.week_schedule).find(k=>b.week_schedule[k]===t.id); if(!tpFieldDay(d)) err.push(b.phase+' '+t.id+': Feldarbeit ohne Feldtag'); } }); });
+        const e=REF.exMap[id]||{}; if(s.tp==='field' || e.role==='field' || e.role==='conditioning') err.push(b.phase+' '+t.id+': Feldtraining geplant ('+id+')'); }); });
     if(b.phase!=='IN') Object.entries(C.req).forEach(([k,n])=>{ const have=b.templates.reduce((a,t)=>a+t.slots.filter(s=>(TP.slots[k]?s.tp===k:s.candidates[0]===k)).length,0);
       const max=b.templates.length; if(have<Math.min(n,max) && tpAllowed(C,k,b.phase)!==false && (TP.slots[k]||REF.exMap[k])) err.push(b.phase+': Pflicht '+k+' '+have+'/'+n); });
     return { phase:b.phase, label:b.groups, cap:b.rpe_cap[0], contacts:b.limits.contacts_per_session, notes:(b.week_notes[1]||[]).slice(-2),
@@ -75,12 +74,11 @@ async def main():
         return {s['n'] for t in bl['t'] for s in t['s']}
     ol, cb = ex('OL', 'P4'), ex('DB', 'P4'); same = len(ol & cb) / max(1, len(ol | cb))
     # Prüffälle aus den Trainingspfaden
-    checks = [('Cornerback: Backpedal oder Press/Jam an Feldtagen (P4)', bool(cb & {'Backpedal mit Hüftdrehung und Sprint', 'Press/Jam aus der Coverage'})),
-              ('QB: kein Überkopfdrücken', not (ex('QB', 'P4') & {'Push Press Langhantel', 'KH-Schulterdrücken stehend', 'Einarmiger KH Push Press', 'Dips'})),
+    checks = [('QB: kein Überkopfdrücken', not (ex('QB', 'P4') & {'Push Press Langhantel', 'KH-Schulterdrücken stehend', 'Einarmiger KH Push Press', 'Dips'})),
               ('QB: Außenrotation in jeder Einheit (P2)', all(any(s['n'] == 'Außenrotation mit Band' for s in t['s']) for t in next(x for x in res if x['name'].startswith('QB'))['blocks'][1]['t'])),
               ('DT: keine Depth Jumps', not any('Depth' in n for P in ['P2', 'P3', 'P4'] for n in ex('DL', P))),
               ('WR (Umsetzen unsicher): kein Umsetzen', not any('Clean' in n and 'Pull' not in n for P in ['P2', 'P3', 'P4'] for n in ex('WR', P))),
-              ('Hamstring: keine fliegenden Sprints vor P4', not any('Fliegende' in n for n in ex('WR · Hamstring', 'P3'))),
+              ('Hamstring: Nordic Hamstring in jeder Phase P2–P4', all('Nordic Hamstring Curl' in ex('WR · Hamstring', P) for P in ['P2', 'P3', 'P4'])),
               ('Überkopf eingeschränkt: kein KH-Schulterdrücken', not any(n in ('KH-Schulterdrücken stehend', 'Push Press Langhantel') for P in ['P2', 'P3', 'P4'] for n in ex('WR · Hamstring', P))),
               ('Einsteiger: kein Power Clean', not any(n == 'Power Clean vom Boden' for P in ['P2', 'P3', 'P4'] for n in ex('QB', P)))]
     for n, ok in checks: print(('OK  ' if ok else 'FEHLER ') + n); bad += not ok

@@ -11,7 +11,8 @@ function aosHarness(E, A) {
     if (pr.inj) S.profile.injuries = pr.inj; if (pr.by) S.profile.birthYear = pr.by; if (pr.mob) S.profile.mobility = pr.mob;
     if (pr.exp) S.profile.experience = pr.exp; if (pr.clean != null) S.profile.cleanSafe = pr.clean; if (pr.min) S.profile.sessionMin = pr.min;
     S.bodyweight = [{ id: 'b1', date: '2026-11-10', kg: pr.kg || 90 }];
-    if (pr.field) S.profile.locations.forEach(l => { if (l.id === 'loc-field') l.days = pr.field; });
+    if (pr.feld) { const WK = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']; let c = A.from, k = 0;   // Kalender-Vermerk Feldtraining (Mo/Mi/Fr abends, Härte)
+      while (c <= A.to) { const h = pr.feld[WK[new Date(c + 'T12:00:00Z').getUTCDay()]]; if (h) S.calendar.push({ id: 'f' + (k++), kind: 'field', date: c, time: '', title: '', place: '', haerte: h }); c = E.addDays(c, 1); } }
     (pr.tests || []).forEach((t, i) => S.tests.push(Object.assign({ id: 't' + i, date: '2026-11-12', unit: 'kg', reps: 3 }, t)));
     E.setData(S); E.afterSetData && E.afterSetData();
     E.ensureProfileDefaults();

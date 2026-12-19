@@ -66,7 +66,7 @@ function einheitText(ctx, r, mitGruenden) {
     hinweise: mitGruenden ? P.notes : undefined };
 }
 const REGELN = {
-  rpe_grenze: 'Jede Phase hat eine RPE-Obergrenze. AOS plant nie darüber und nie bis zum Muskelversagen: Technik und Schnelligkeit bleiben sauber, die Erholung für das Feldtraining bleibt.',
+  rpe_grenze: 'Jede Phase hat eine RPE-Obergrenze. AOS plant nie darüber und nie bis zum Muskelversagen: Technik und Schnelligkeit bleiben sauber, die Erholung für das Teamtraining bleibt.',
   steigerung: 'Hauptübungen steigen, wenn alle Wiederholungen beim Ziel-RPE geschafft sind. Ist ein Satz zu schwer (RPE über Ziel), bleibt die Last oder sinkt. Ohne Protokoll kalibriert AOS in den ersten Einheiten.',
   zeitbudget: 'Keine Einheit dauert länger als die Zeit pro Einheit aus dem Profil. Ist es zu viel, kürzt AOS zuerst durch Supersätze, dann weniger Sätze, dann Unwichtiges.',
   zusammenlegen: 'Fällt eine Einheit aus, verteilt AOS den Wochenumfang neu – nur Oberkörper zu Oberkörper und Unterkörper zu Unterkörper. Bleibt nur eine Einheit, wird sie zur Ganzkörpereinheit. Nichts wird nachgeholt.',
@@ -97,7 +97,7 @@ export const WERKZEUGE = [
   { name: 'einheitsdauer', description: 'VORSCHLAG: Zeit pro Einheit dauerhaft ändern (30, 45, 60, 70, 75, 90 oder 120 Minuten).', input_schema: { type: 'object', properties: { minuten: { type: 'integer', enum: [30, 45, 60, 70, 75, 90, 120] } }, required: ['minuten'] } },
   { name: 'trainingstage', description: 'VORSCHLAG: Feste Trainingstage ändern (höchstens 4 Einheiten pro Woche zählen).', input_schema: { type: 'object', properties: { tage: { type: 'array', items: { type: 'string', enum: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] } } }, required: ['tage'] } },
   { name: 'termin', description: 'VORSCHLAG: Spiel (mit Kickoff-Zeit) oder sonstigen Termin in den eigenen Kalender eintragen.', input_schema: { type: 'object', properties: { datum, art: { type: 'string', enum: ['spiel', 'termin'] }, zeit: { type: 'string', description: 'HH:MM' }, titel: { type: 'string' } }, required: ['datum', 'art'] } },
-  { name: 'feld_eintragen', description: 'VORSCHLAG: Feldtraining eines vergangenen Tages mit Intensität 1–5 eintragen.', input_schema: { type: 'object', properties: { datum, intensitaet: { type: 'integer', minimum: 1, maximum: 5 } }, required: ['datum', 'intensitaet'] } }
+  { name: 'feld_eintragen', description: 'VORSCHLAG: Feldtraining im Kalender vermerken (nur Montag, Mittwoch oder Freitag abends; 14 Tage zurück bis 14 Tage voraus) mit Härte locker, mittel oder hart. Wirkt nur auf die Gym-Einheit am Folgetag.', input_schema: { type: 'object', properties: { datum, haerte: { type: 'string', enum: ['locker', 'mittel', 'hart'] } }, required: ['datum', 'haerte'] } }
 ];
 const AENDERN = new Set(E.AOS_AKTIONEN);
 
@@ -156,7 +156,7 @@ function vorschlagRechnen(ctx, aktion, p) {
   if (aktion === 'einheitsdauer') vorschau.unshift('Zeit pro Einheit: ' + E.sessionMax() + ' min');
   if (aktion === 'trainingstage') vorschau.unshift('Trainingstage: ' + E.trainingDays().map(d => TAG_DE[d]).join(', '));
   if (aktion === 'termin') vorschau.unshift((p.art === 'spiel' ? 'Spiel' : 'Termin') + ' am ' + E.fmtDate(p.datum) + (p.zeit ? ' um ' + p.zeit : '') + (p.titel ? ' · ' + p.titel : ''));
-  if (aktion === 'feld_eintragen') vorschau.unshift('Feldtraining am ' + E.fmtDate(p.datum) + ': Intensität ' + p.intensitaet + ' von 5');
+  if (aktion === 'feld_eintragen') vorschau.unshift('Feldtraining am ' + E.fmtDate(p.datum) + ' (abends): ' + p.haerte + ' – entlastet die Einheit am Folgetag');
   if (!vorschau.length) vorschau.push('Keine sichtbare Änderung in den nächsten Tagen');
   aktiv(ctx);
   return { ok: true, ergebnis: { hinweis: 'Noch nicht übernommen – der Athlet bestätigt unten.', vorschau, begruendungen },

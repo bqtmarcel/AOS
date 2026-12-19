@@ -8,7 +8,7 @@ G = {}
 for g in tp['gruppen']:
     d = g['dosierung']
     o = {'k': g['kandidaten'], 'sd': d['hauptuebungen_saetze_delta'], 'sf': d.get('gilt_fuer'), 'w': d['ergaenzung_wdh'], 'kf': d['kontakte_faktor'],
-         'sprint': d['sprint'], 'p': [[x['uebung_oder_slot'], x['mal']] for x in g['pflicht_pro_woche']],
+         'p': [[x['uebung_oder_slot'], x['mal']] for x in g['pflicht_pro_woche']],
          'x': [[x['uebung'], x['gilt_wenn']] for x in g['ausschluesse']], 'sp': g.get('slot_prio', {}), 'f': g.get('schwerpunkte', {})}
     if g.get('varianten'):
         V = {}

@@ -56,7 +56,10 @@ const td = K.werkzeug(ctx, 'trainingstage', { tage: ['MON', 'WED', 'FRI'] }); ok
 ok(!K.werkzeug(ctx, 'einheitsdauer', { minuten: 50 }).ok, 'einheitsdauer: nur erlaubte Werte');
 ok(K.werkzeug(ctx, 'einheitsdauer', { minuten: 45 }).ok, 'einheitsdauer 45');
 ok(!K.werkzeug(ctx, 'termin', { datum: E.addDays(HEUTE, 5), art: 'spiel' }).ok, 'termin: Spiel ohne Kickoff-Zeit abgelehnt');
-ok(K.werkzeug(ctx, 'feld_eintragen', { datum: E.addDays(HEUTE, -1), intensitaet: 4 }).ok, 'feld_eintragen');
+{ let d = E.addDays(HEUTE, -1); while (!E.fieldDayOk(d)) d = E.addDays(d, -1);
+  ok(K.werkzeug(ctx, 'feld_eintragen', { datum: d, haerte: 'hart' }).ok, 'feld_eintragen (Mo/Mi/Fr, Härte)');
+  let x = E.addDays(HEUTE, -1); while (E.fieldDayOk(x)) x = E.addDays(x, -1);
+  ok(!K.werkzeug(ctx, 'feld_eintragen', { datum: x, haerte: 'mittel' }).ok, 'feld_eintragen: kein Feldtraining an anderen Tagen'); }
 ok(!K.werkzeug(ctx, 'tag_frei', { datum: '2020-01-01' }).ok, 'tag_frei: Datum in der Vergangenheit abgelehnt');
 ok(JSON.stringify(ctx.S) === vorher, 'Vorschläge ändern den Datenstand des Athleten nicht');
 ok(K.werkzeug(ctx, 'heute', { datum: nx }).ergebnis.uebungen.length === h.ergebnis.uebungen.length, 'Nach Vorschlägen plant die Engine wieder wie vorher');

@@ -43,7 +43,7 @@ Die Rechte erzwingt die Datenbank (Row Level Security, `supabase/migrations/`), 
 
 - Sessionplaner und Football-Progressionsmodell: Phasen P1–P5 und Saison, Wochenwellen, Hauptübungen über geschätztes 1RM, Autoregulation, automatische Entlastung, Tests (Spezifikation in `AOS_DATA/docs`).
 - Positionsgruppen OL, DL, LB, TE, RB, WR, DB, QB mit Haupt- und Nebenposition: Regeln `TP` in `engine/aos-engine.js`, erzeugt aus `AOS_DATA/docs/AOS_Trainingspfade.json` mit `tools/tp-gen.py`.
-- Teamdaten (Saisonstart, Phasenkalender, Feldtraining, Spiele) gelten für alle und kommen aus `team_season`; der Countdown zeigt bei allen dasselbe Spiel.
+- Teamdaten (Saisonstart, Phasenkalender, Spiele) gelten für alle und kommen aus `team_season`; der Countdown zeigt bei allen dasselbe Spiel.
 - Einheiten dauern höchstens 70 Minuten; fallen Einheiten weg, verteilt AOS den Wochenumfang neu. AOS lernt je Athlet Dauer und Pausen mit.
 
 ## Coach-Chat

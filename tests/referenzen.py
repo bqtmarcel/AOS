@@ -2,7 +2,7 @@
 """Referenzen und Profile (Sessionplaner 19) mit den echten Daten aus dem privaten Datenrepo.
 
 Aufruf:  python tests/referenzen.py <Pfad zu AOS_Uebungsdatenbank.json> <Pfad zu planner/plan.json>
-Geprüft: Niveau-Abgleich (Profi-Werte nie 1:1), Sprint- und Sprungprofil, Wirkung nur auf die Reihenfolge
+Geprüft: Niveau-Abgleich (Profi-Werte nie 1:1), Sprungprofil (Sprintprofil entfällt seit 19.12.2026), Wirkung nur auf die Reihenfolge
 der Übungen (nie Sätze/Last), Wiedereinstieg nach Pause, Anzeige im Verlauf. Nur erfundene Testwerte."""
 import asyncio, json, pathlib, sys
 from playwright.async_api import async_playwright
@@ -22,7 +22,7 @@ JS = """([plan, ex])=>{
   S.profile.experience='erfahren'; S.profile.cleanSafe=true; S.profile.heightCm=182;
   S.bodyweight=[{id:'b1',date:addDays(T,-3),kg:92}];
   syncInit(); ensureProfileDefaults(); refSet(plan, ex, '', {nut:null,food:null,recipes:null});
-  const sets=()=>REF.plan.blocks.map(b=>b.templates.reduce((a,t)=>a+t.slots.reduce((c,s)=>c+Object.values(s.dose||{}).reduce((x,d)=>x+(+d[0]||0),0),0),0));
+  const sets=()=>REF.plan.blocks.map(b=>{ const m={}; b.templates.forEach(t=>t.slots.forEach(s=>{ m[s.candidates[0]]=(m[s.candidates[0]]||0)+Object.values(s.dose||{}).reduce((x,d)=>x+(+d[0]||0),0); })); return m; });   // Sätze je Übung und Block
   const picks=()=>REF.plan.blocks.map(b=>b.templates.map(t=>t.slots.map(s=>s.candidates[0]).join(',')).join(';')).join('/');
   let before, pickBefore;
   // Niveau: Standard Amateur; 40 yd 4,95 s elektronisch, Broad Jump 265 cm
@@ -31,17 +31,14 @@ JS = """([plan, ex])=>{
   out.level=L.id; out.pE=refPct(D.forty_s,4.95,true,1); out.pL=refPct(D.forty_s,4.95,true,L.sprint);
   out.bE=refPct(D.broad_jump_cm,265,false,1); out.bL=refPct(D.broad_jump_cm,265,false,L.sprung);
   S.profile.level='nfl'; out.fixed=athLevel().id; S.profile.level=null; out.noChoice=!/apLevel|Spielniveau/.test(athleteSection());
-  // Sprintprofil: antrittsschwach (MSS 9, τ 1,4 → F0/V0 ≈ 0,71)
-  S.tests.push({id:'t3',name:'40 yd mit Zwischenzeiten',category:'Sprint',date:addDays(T,-4),value:null,unit:'s',
-    splits:[9.144,18.288,36.576].map(d=>({m:d,s:Math.round(sprintTime(9,1.4,d)*100)/100}))});
   apReplan(); before=sets(); pickBefore=picks();
-  const sp=sprintProfile(); out.sp={ typ:sp.typ, MSS:Math.round(sp.MSS*10)/10, form:Math.round(sp.form*100)/100 };
   // Sprungprofil: Squat Jump 0 / 20 / 40 kg
   [[0,38],[20,30],[40,24]].forEach(([l,h],i)=>S.tests.push({id:'j'+i,name:'Squat Jump',category:'Sprung & Power',date:addDays(T,-2),value:h,unit:'cm',loadKg:l||undefined}));
   const jp=jumpProfile(); out.jp={ typ:jp.typ, F0:Math.round(jp.F0*10)/10, V0:Math.round(jp.V0*100)/100 };
   // Planung: nur Reihenfolge der Kandidaten, Sätze/Dosis unverändert
-  const C=tpContext(); out.prefField=(C.pref.field||[])[0]; out.notes=C.notes.filter(n=>/profil/i.test(n)).length;
-  apReplan(); const after=sets(); out.setsBefore=before; out.setsAfter=after; out.sameDose = after.every((v,i)=>v<=before[i]); out.pickChanged = picks()!==pickBefore;
+  const C=tpContext(); const B=REF.plan.rules.referenzen.profile.bevorzugt; const exp=jp.typ==='tempo'?B.sprung_kraft:jp.typ==='kraft'?B.sprung_tempo:null;
+  out.prefOk=!!exp && Object.keys(exp).every(k=>(C.pref[k]||[])[0]===exp[k][0]); out.notes=C.notes.filter(n=>/profil/i.test(n)).length;
+  apReplan(); const after=sets(); out.setsBefore=before; out.setsAfter=after; out.sameDose = after.every((m,i)=>Object.keys(m).every(id=>before[i][id]==null || m[id]<=before[i][id])); out.pickChanged = picks()!==pickBefore;
   // Anzeige
   ui.view='tests'; out.section=!/Einordnung &amp; Profile|Einordnung & Profile/.test(viewTests());
   // Wiedereinstieg: letzte Einheit vor 20 Tagen → heute Woche 1; Einheit vor 3 Tagen nach 20 Tagen Pause → Woche 1, vor 9 Tagen → Woche 2
@@ -70,9 +67,8 @@ async def main():
         ('Niveau bleibt Amateur, auch wenn im Profil etwas anderes steht', r['fixed'] == 'amateur'),
         ('Keine Niveau-Auswahl im Profil', r['noChoice']),
         ('Broad Jump: Amateur-Einordnung höher als Combine', r['bL'] > r['bE']),
-        ('Sprintprofil erkennt Antrittsschwäche', r['sp']['typ'] == 'kraft' and abs(r['sp']['MSS'] - 9) < 0.2),
         ('Sprungprofil berechnet', r['jp']['typ'] in ('kraft', 'tempo', 'ausgewogen') and r['jp']['F0'] > 0 and r['jp']['V0'] > 0),
-        ('Profil zieht Schlitten/Starts nach vorn', r['prefField'] == 'sled_push'),
+        ('Sprungprofil zieht passende Sprünge/Power-Übungen nach vorn', r['prefOk']),
         ('Profil steht in den Planhinweisen', r['notes'] >= 1),
         ('Nie mehr Sätze durch das Profil (nur Reihenfolge)', r['sameDose']),
         ('Profil ändert die Übungswahl', r['pickChanged']),

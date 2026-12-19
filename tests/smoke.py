@@ -29,7 +29,7 @@ DEMO = """(()=>{
   const P={ name:'Demo-Plan', version:'DEMO-1', season:{first_game:[addDays(mon,90)]}, rules:{pain_threshold:3,max_session_min:65,warmup_min:7,leg_regions:['knee'],increments_kg:{high_bar_squat:2.5,bench_press:2.5},
       gelernte_muster:{R1_aufwaermen:{aktiv:true,allgemein:{uebungen:2,saetze:2,dauer_s:40,pool:['Jumping Jacks','High Knees']},spezifisch:{uebungen:[2,3],saetze:3,wdh:6,pool_unten:['broad_jump'],pool_oben:['pull_up']},landung:{saetze:2,wdh:4,kontakte_pro_wdh:1,pool_unten:['Hop & Stick'],pool_oben:['Einbeinstand'],dauer_s_oben:20},sprungkontakte_max:15},
         R2_topsatz_backoff:{aktiv:true,ab_phase:'P2',wochen:['build_heavy','peak','peak_test'],backoff_prozent_vom_topsatz:[88,95]},R3_pausen_nutzen:{aktiv:true},R4_kontrastpaare:{aktiv:true,phasen:['P1','P2'],readiness_min:3,runden:[3,5],pause_dazwischen_s:[20,60]},
-        R5_speed_strength:{aktiv:true},R6_teil_rom:{aktiv:true},R7_feld_drills:{aktiv:true,testwoche:['10 yd']},R8_emom:{aktiv:true,intervall_s:120},R9_finisher:{aktiv:true,prio:3,durchgaenge:[2,3],strecke_m:[10,15],pause_s:45,pool:['broad_jump']}}},
+        R5_speed_strength:{aktiv:true},R6_teil_rom:{aktiv:true},R8_emom:{aktiv:true,intervall_s:120},R9_finisher:{aktiv:true,prio:3,durchgaenge:[2,3],strecke_m:[10,15],pause_s:45,pool:['broad_jump']}}},
     phases:[{id:'P1',name:'P1 Demo',start:mon,end,rpe_cap:[7,8]},{id:'P2',name:'P2 Demo (automatisch)',start:addDays(end,1),end:addDays(end,28),rpe_cap:[8,8]}],
     blocks:[{ id:'DEMO-B1', name:'Demo-Block', phase:'P1', start:mon, weeks:3, rpe_cap:[7,8], status:'bestätigt',
       week_wave:{'1':'Einstieg','2':'Aufbau','3':'Test'}, week_schedule:{MON:'A',WED:'B',FRI:'A'}, week_overrides:{}, session_order:['A','B'],
@@ -67,7 +67,7 @@ FLOW = """(async()=>{
     let d=null; for(let i=0;i<21 && !d;i++){ const x=addDays(t,i); const due=plDue(x); if(due.tpl==='A' && !due.offday) d=x; }
     if(!d) return 'Testdatum für Spielwoche fehlt';
     // Belastung: 3 ruhige Wochen, dann eine harte → nächste Einheit wird entlastet
-    S.fieldLogs=[]; for(let w=1; w<=4; w++) for(const k of [1,3,5]) S.fieldLogs.push({ id:'l'+w+k, date:addDays(d,-(w*7)+k), status:'absolviert', rpe:w===1?9:5, durationMin:w===1?120:60, contact:'leicht' });
+    S.fieldLogs=[]; for(let w=1; w<=4; w++) for(const k of [1,3,5]) S.fieldLogs.push({ id:'l'+w+k, kind:'game', date:addDays(d,-(w*7)+k), status:'absolviert', rpe:w===1?9:5, durationMin:w===1?120:60, contact:'leicht' });
     const LR=loadRatio(d); if(!LR || !(LR.ratio>1.3)) return 'Gesamtbelastung: Anstieg nicht erkannt ('+JSON.stringify(LR)+')';
     let P=plBuild({ date:d, tpl:'A', readiness:4 }); if(!P.notes.some(n=>/Belastung der letzten 7 Tage/.test(n))) return 'Gesamtbelastung: keine Entlastung in der Einheit';
     S.fieldLogs=[];
@@ -78,7 +78,7 @@ FLOW = """(async()=>{
     S.calendar=kc.concat([{ id:'g2', kind:'game', date:addDays(d,-1), title:'Test' }]);
     S.fieldLogs=[{ id:'gl', kind:'game', date:addDays(d,-1), status:'absolviert', rpe:9, snaps:60, contact:'hoch', pain:5, regions:['knee'], durationMin:150 }];
     P=plBuild({ date:d, tpl:'A', readiness:4 }); if(P.items.some(x=>x.role==='main'||x.role==='power') || !P.notes.some(n=>/Beschwerden aus dem Spiel/.test(n))) return 'Spielwoche: Tag danach nicht als Regeneration geplant';
-    if(fieldLog(addDays(d,-1))) return 'Spiel-Eintrag wird als Feldtraining gelesen';
+    if(fieldMark(addDays(d,-1))) return 'Spiel-Eintrag wird als Feldtraining gelesen';
     S.fieldLogs=kf; S.calendar=kc;
     const R=weekReview(mondayOf(t)); if(!R || R.week!==mondayOf(t) || typeof R.planned!=='number' || !('next' in R)) return 'Wochenrückblick fehlt';
     if(!(S.push.on.weekly===true && S.push.hours.weekly===19)) return 'Wochenrückblick: Standard-Einstellung fehlt'; }
@@ -177,13 +177,19 @@ FLOW = """(async()=>{
   if(document.getElementById('rest-bar')) return 'Pausentimer bleibt nach dem Speichern';
   const done=sessionById(sid); if(done.draft || !done.log || done.log.durationMin==null) return 'Dauer oder Zwischenstand nach dem Beenden falsch';
   if(localStorage.getItem('aos-live-v1')) return 'Laufende Einheit bleibt nach dem Beenden gespeichert';
-  // Feldtraining: nur Intensität 1–5, zählt als Anstrengung × 2 über die geplante Dauer
-  { const kf=clone(S.fieldLogs||[]); const fd=addDays(todayISO(),-1);
-    ACT.fieldLog({dataset:{d:fd}}); if(document.querySelector('#dlg input')) return 'Feldtraining fragt mehr als die Intensität ab';
-    ACT.fieldSet({dataset:{v:'4'}}); ACT.fieldSave(); const fl=fieldLog(fd);
-    S.fieldLogs=kf; save(); document.querySelectorAll('.fin').forEach(x=>x.remove());
-    if(!fl || fl.intensity!==4 || fl.rpe!==8 || !(fl.durationMin>0)) return 'Feldtraining: Intensität falsch gespeichert ('+JSON.stringify(fl)+')';
-    if(!fieldHard(fl)) return 'Feldtraining: Intensität 4 gilt nicht als hart'; }
+  // Feldtraining: nur Kalender-Vermerk (Mo/Mi/Fr abends, Härte), entlastet die Einheit am Folgetag
+  { const kc=clone(S.calendar||[]); let mo=todayISO(); while(weekdayOf(mo)!==1) mo=addDays(mo,1); const tu=addDays(mo,1);
+    if(document.querySelector('[data-act="fieldLog"]') || typeof fieldCard!=='undefined') return 'Feldtraining-Erfassung (alt) noch vorhanden';
+    const sum=P=>P.items.reduce((a,x)=>a+x.sets,0); const P0=plBuild({ date:tu, tpl:'A', readiness:4 });
+    ACT.calNew(); ACT.calKind({dataset:{v:'field'}}); if(document.getElementById('cal-time')) return 'Feldtraining fragt nach Uhrzeit';
+    document.getElementById('cal-date').value=tu; ACT.calSave(); if((S.calendar||[]).some(e=>e.kind==='field')) return 'Feldtraining an einem Dienstag angenommen';
+    document.getElementById('cal-date').value=mo; ACT.calHaerte({dataset:{v:'hart'}}); document.getElementById('cal-date').value=mo; ACT.calSave();
+    const fm=fieldMark(mo); if(!fm || fm.stufe!==3) return 'Feldtraining-Vermerk nicht gespeichert ('+JSON.stringify(S.calendar)+')';
+    const P1=plBuild({ date:tu, tpl:'A', readiness:4 });
+    if(!P1.notes.some(n=>/Gestern Abend Feldtraining \\(hart\\)/.test(n))) return 'Folgetag: kein Hinweis auf Feldtraining';
+    if(!(sum(P1)<sum(P0))) return 'Folgetag nach hartem Feldtraining nicht entlastet ('+sum(P0)+' → '+sum(P1)+')';
+    const P2=plBuild({ date:addDays(tu,1), tpl:'A', readiness:4 }); if(P2.notes.some(n=>/Feldtraining/.test(n))) return 'Feldtraining wirkt länger als einen Tag';
+    S.calendar=kc; save(); closeDlg(); }
   return 'ok';
 })()"""
 

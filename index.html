@@ -935,7 +935,6 @@ function testValueText(t){
   let s = t.value!=null ? fmtNum(t.value)+' '+t.unit : '';
   if(t.reps) s+=' × '+t.reps;
   if(t.loadKg) s+=' · +'+fmtNum(t.loadKg)+' kg';
-  if(Array.isArray(t.splits)&&t.splits.length) s+=' · '+t.splits.length+' Zwischenzeiten';
   if(t.detail) s+=(s?' · ':'')+t.detail;
   if(t.rpe!=null) s+=' @RPE '+fmtNum(t.rpe);
   return s||'—';
@@ -1375,11 +1374,7 @@ function viewTests(){
   // Körpergewicht
   const bws=S.bodyweight.slice().sort((a,b)=>(a.date||'')<(b.date||'')?-1:1);
   const goalW=S.profile.targetWeightKg;
-  const fls=(S.fieldLogs||[]).filter(l=>l.kind!=='game').slice().sort((a,b)=>a.date<b.date?1:-1);
   let ana='';   // Analyse-Bereiche kommen ans Ende
-  if(fls.length) ana+=pdet('v-field','Feldtraining',fls.length===1?'1 Einheit':fls.length+' Einheiten','<div class="table-wrap"><table><thead><tr><th>Datum</th><th>Intensität</th><th>Belastung</th></tr></thead><tbody>'+
-    fls.slice(0,12).map(l=>'<tr><td><button class="link" data-act="fieldLog" data-d="'+l.date+'">'+fmtDateShort(l.date)+'</button></td><td>'+(l.status==='ausgefallen'?'fand nicht statt':fieldInt(l)+'/5')+'</td><td>'+(l.rpe&&l.durationMin?(l.rpe*l.durationMin)+' AU':'—')+'</td></tr>').join('')+
-    '</tbody></table></div><p class="small muted">Belastung = Intensität (als Anstrengung 2–10) × Trainingsdauer. Hilft, harte Wochen zu erkennen.</p>');
   ana+=loadSection()+readySection();
   const pts=bws.filter(x=>x.date&&x.kg!=null).map(x=>({x:x.date,y:x.kg}));
   const lastBw=bws.filter(x=>x.kg!=null).slice(-1)[0];
@@ -1437,13 +1432,13 @@ ACT.testsFromTrainingOk = ()=>{ const L=fromTrainingCandidates(); let n=0;
     S.tests.push({ id:uid('test'), source:'eingabe', createdAt:new Date().toISOString(), name, category:prev?prev.category:c.category, date:c.date, value:c.value, unit:c.unit, reps:c.reps, rpe:c.rpe, detail:'', conditions:'aus dem Training ('+c.ex+')', note:'' }); n++; });
   save(); closeDlg(); toast(n?n+' Testergebnis'+(n===1?'':'se')+' gespeichert.':'Nichts übernommen.'); render(); };
 
-/* Wochenbelastung (Session-RPE × Minuten, „AU“): Gym aus den Protokollen (Ø RPE der Sätze × Dauer), Feld aus dem Feldprotokoll.
+/* Wochenbelastung (Session-RPE × Minuten, „AU“): Gym aus den Protokollen (Ø RPE der Sätze × Dauer), Spiele aus dem Spielprotokoll.
    Einheiten ohne Dauer oder RPE werden nicht geschätzt, sondern weggelassen und gezählt. */
 function weeklyLoad(weeks){
   const mon=mondayOf(todayISO()); const W=[]; for(let i=weeks-1;i>=0;i--) W.push({mon:addDays(mon,-7*i), gym:0, field:0, miss:0});
   const at=d=>W.find(w=>d>=w.mon && d<=addDays(w.mon,6));
   loggedSessions().forEach(s=>{ const w=at(sessionDate(s)); if(!w) return; const v=sessLoad(s); if(v) w.gym+=v; else w.miss++; });
-  (S.fieldLogs||[]).forEach(l=>{ const w=at(l.date); if(!w||l.status==='ausgefallen') return; if(l.rpe&&l.durationMin) w.field+=l.rpe*l.durationMin; else w.miss++; });
+  (S.fieldLogs||[]).forEach(l=>{ const w=at(l.date); if(!w||l.kind!=='game'||l.status==='ausgefallen') return; if(l.rpe&&l.durationMin) w.field+=l.rpe*l.durationMin; else w.miss++; });
   return W;
 }
 function readySection(){
@@ -1463,10 +1458,10 @@ function loadSection(){
   let svg='<svg class="chart" viewBox="0 0 '+Wd+' '+H+'" role="img" aria-label="Wochenbelastung">';
   W.forEach((w,i)=>{ const x=P.l+i*bw+bw*0.18, wd=bw*0.64, sc=v=>v/max*(H-P.t-P.b); const g=sc(w.gym), f=sc(w.field); const y0=H-P.b;
     if(w.gym) svg+='<rect class="bar-gym" x="'+x+'" y="'+(y0-g)+'" width="'+wd+'" height="'+g+'"><title>Gym '+w.gym+' AU</title></rect>';
-    if(w.field) svg+='<rect class="bar-field" x="'+x+'" y="'+(y0-g-f)+'" width="'+wd+'" height="'+f+'"><title>Feld '+w.field+' AU</title></rect>';
+    if(w.field) svg+='<rect class="bar-field" x="'+x+'" y="'+(y0-g-f)+'" width="'+wd+'" height="'+f+'"><title>Spiele '+w.field+' AU</title></rect>';
     svg+='<text x="'+(x+wd/2)+'" y="'+(H-8)+'" text-anchor="middle">'+fmtDate(w.mon).slice(0,6)+'</text>'; });
   svg+='</svg>';
-  let b=svg+'<p class="small"><span class="lg lg-gym"></span> Gym <span class="lg lg-field"></span> Feld und Spiele · diese Woche <strong>'+tot(cur)+' AU</strong>'+'</p>';
+  let b=svg+'<p class="small"><span class="lg lg-gym"></span> Gym <span class="lg lg-field"></span> Spiele · diese Woche <strong>'+tot(cur)+' AU</strong>'+'</p>';
   if(ratio!=null && ratio>LOAD_UP) b+='<div class="note warn small">Die letzten 7 Tage liegen <strong>'+Math.round((ratio-1)*100)+' %</strong> über dem Wochenschnitt der letzten 4 Wochen. Starke Sprünge erhöhen das Verletzungsrisiko – Schlaf, Essen und Erholung im Blick behalten.</div>';
   const miss=W.reduce((a,w)=>a+w.miss,0); if(miss) b+='<p class="small muted">'+miss+' Einheit'+(miss===1?'':'en')+' ohne Dauer oder RPE nicht enthalten.</p>';
   b+=LR ? '<p class="small">Letzte 7 Tage <strong>'+Math.round(LR.acute)+' AU</strong> = '+Math.round(LR.ratio*100)+' % des Wochenschnitts der letzten 4 Wochen ('+LR.chronic+' AU).'+(LR.ratio>LOAD_UP?' AOS entlastet die nächste Einheit automatisch.':'')+'</p>'
@@ -1474,13 +1469,13 @@ function loadSection(){
   const pct=x=>Math.round(x*100)+' %';
   b+=hintBox([
     'Belastungspunkte (AU) = Anstrengung (1–10) × Minuten. Beispiel: 55 min mit Anstrengung 4 = 220 Punkte.',
-    'Was zählt: Gym (deine Angabe „Wie hart war’s?“ nach der Einheit, sonst Ø RPE der Sätze), Feldtraining und Spiele (deine Angabe beim Erfassen). Einträge ohne Dauer oder Anstrengung zählen nicht.',
+    'Was zählt: Gym (deine Angabe „Wie hart war’s?“ nach der Einheit, sonst Ø RPE der Sätze) und Spiele (deine Angabe beim Erfassen). Feldtraining zählt hier nicht: Ein Kalender-Vermerk entlastet direkt die Einheit am Folgetag. Einträge ohne Dauer oder Anstrengung zählen nicht.',
     'Diagramm: die letzten 8 Kalenderwochen (Mo–So). Die laufende Woche wächst bis Sonntag noch.',
     'Vor jeder Einheit vergleicht AOS die Belastung der letzten 7 Tage mit dem Wochenschnitt der letzten 4 Wochen (28 Tage).',
     'Ab '+pct(LOAD_UP)+' des Schnitts entlastet AOS die nächste Einheit selbst: Power- und Ergänzungsübungen je 1 Satz weniger, optionale Übungen fallen weg.',
     'Ab '+pct(LOAD_UP2)+' zusätzlich: Hauptübungen 1 Satz weniger und keine Gewichtssteigerung.',
     'Der Vergleich startet erst, wenn in mindestens 3 der letzten 4 Wochen Belastung eingetragen ist und der Schnitt bei mindestens '+LOAD_MIN_CHRONIC+' AU liegt – vorher fehlt eine verlässliche Basis.',
-    'Warum: Belastung soll schrittweise steigen. Plötzliche Sprünge, etwa wenn ab Jänner das Feldtraining dazukommt, erhöhen das Verletzungsrisiko.'
+    'Warum: Belastung soll schrittweise steigen. Plötzliche Sprünge erhöhen das Verletzungsrisiko.'
   ], 'So funktioniert’s');
   const prevW=W[W.length-2];
   const feel = ratio==null ? (tot(cur)?'diese Woche '+tot(cur)+' Punkte':'noch nichts eingetragen') : ratio>LOAD_UP2 ? 'viel härter als sonst – AOS entlastet' : ratio>LOAD_UP ? 'härter als sonst – AOS entlastet etwas' : ratio<0.8 ? 'leichter als sonst' : 'im gewohnten Bereich';
@@ -1522,8 +1517,8 @@ ACT.editTest = el=>{
     '<div class="fields">'+sel('t-cat','Kategorie',TEST_CATS.map(c=>[c,c]),d.category)+inp('t-date','Datum',d.date||'','type="date"')+'</div>'+
     '<div class="fields">'+inp('t-val','Messwert',fmtNum(d.value),'inputmode="decimal"')+inp('t-unit','Einheit',d.unit,'placeholder="kg, cm, s, Wdh …"')+inp('t-reps','Wdh (bei Kraft, optional)',d.reps,'inputmode="numeric"')+inp('t-rpe','RPE (optional)',fmtNum(d.rpe),'inputmode="decimal"')+'</div>'+
     inp('t-detail','Detail (optional)',d.detail,'placeholder="z. B. 5 / 5 / 3 Wdh"')+
-    '<div class="fields">'+inp('t-splits','Zwischenzeiten (Sprint, optional)',(d.splits||[]).map(x=>fmtNum(x.m)+' m '+fmtNum(x.s)).join('; '),'placeholder="z. B. 10 yd 1,75; 20 yd 2,9; 40 yd 5,0"')+inp('t-load','Zusatzlast kg (Sprung, optional)',fmtNum(d.loadKg),'inputmode="decimal"')+'</div>'+
-    '<p class="small muted">Mit mind. 3 Zwischenzeiten berechnet AOS dein Sprintprofil, mit Squat Jumps unter 2 Lasten dein Sprungprofil. Sprunghöhe z. B. per Video mit einer Sprung-App messen.</p>'+
+    '<div class="fields">'+inp('t-load','Zusatzlast kg (Sprung, optional)',fmtNum(d.loadKg),'inputmode="decimal"')+'</div>'+
+    '<p class="small muted">Mit Squat Jumps unter 2 Lasten berechnet AOS dein Sprungprofil. Sprunghöhe z. B. per Video mit einer Sprung-App messen.</p>'+
     ta('t-cond','Testbedingungen',d.conditions,'placeholder="z. B. Halle, Turnschuhe, handgestoppt, nach Aufwärmen"')+ta('t-note','Notiz',d.note)+
     '<p class="small muted">Fehlende Angaben bleiben leer und werden als unvollständig markiert.</p>';
   openDlg(t?'Testergebnis bearbeiten':'Testergebnis erfassen', body,
@@ -1533,14 +1528,13 @@ ACT.saveTest = el=>{
   const name=val('t-name'); if(!name){ toast('Bitte einen Testnamen eingeben.'); return; }
   const v=val('t-val'), r=val('t-reps'), rp=val('t-rpe');
   if((v&&num(v)==null)||(rp&&num(rp)==null)||(r&&!/^\d+$/.test(r))){ toast('Messwert, Wdh und RPE müssen Zahlen sein.'); return; }
-  const spT=val('t-splits'), spl=spT?parseSplits(spT):[], ld=val('t-load');
-  if(spT && !spl.length){ toast('Zwischenzeiten bitte als „Strecke Zeit“, z. B. 10 yd 1,75; 20 yd 2,9.'); return; }
+  const ld=val('t-load');
   if(ld && num(ld)==null){ toast('Zusatzlast muss eine Zahl sein.'); return; }
   if(!v && !val('t-detail')){ toast('Bitte einen Messwert oder ein Detail eintragen.'); return; }
   let t=el.dataset.id?S.tests.find(x=>x.id===el.dataset.id):null;
   if(!t){ t={id:uid('test'),source:'eingabe',createdAt:new Date().toISOString()}; S.tests.push(t); }
   Object.assign(t,{name,category:val('t-cat'),date:val('t-date')||null,value:num(v),unit:val('t-unit'),reps:r?parseInt(r,10):null,rpe:num(rp),detail:val('t-detail'),conditions:val('t-cond'),note:val('t-note')});
-  if(spl.length) t.splits=spl; else delete t.splits; if(ld) t.loadKg=num(ld); else delete t.loadKg;
+  delete t.splits; if(ld) t.loadKg=num(ld); else delete t.loadKg;
   save(); closeDlg(); render();
 };
 ACT.delTest = el=>{ const id=el.dataset.id; confirmDlg('Testergebnis löschen?','Diese Messung wird endgültig entfernt.','Löschen',()=>{ S.tests=S.tests.filter(x=>x.id!==id); save(); render(); }, true); };
@@ -1664,11 +1658,6 @@ function refPct(D, v, low, f){ if(!D || v==null) return null; f=f||1; const P=[[
   if(below) r=5; else if(above) r=95; else { for(let i=0;i<4;i++){ const [p0,x0]=P[i], [p1,x1]=P[i+1]; if((v-x0)*(v-x1)<=0){ r=x1===x0?p0:p0+(p1-p0)*(v-x0)/(x1-x0); break; } } }
   if(r==null) r=50; return Math.round(low ? 100-r : r); }
 function refPctTxt(p){ return p==null?'—':p<=5?'unter 10 %':p>=95?'über 90 %':p+' %'; }
-/* ---- Sprintprofil (Modell aus shorts, Jovanović, MIT): d(t) = MSS·(t + τ·e^(−t/τ)) − MSS·τ; MAC = MSS/τ ---- */
-const YD_M=0.9144;
-function parseSplits(txt){ const out=[]; String(txt||'').split(/[;\n]+/).forEach(p=>{ const m=p.replace(/,/g,'.').match(/([\d.]+)\s*(m|yd|yard|y)?\s*[:=\s]\s*([\d.]+)\s*s?/i);
-  if(!m) return; let d=parseFloat(m[1]); const t=parseFloat(m[3]); if(!(d>0)||!(t>0)) return; if(/^y/i.test(m[2]||'')) d*=YD_M; out.push({ m:Math.round(d*100)/100, s:t }); });
-  return out.sort((a,b)=>a.m-b.m); }
 /* Anzeige im Verlauf: Einordnung mit Niveau-Abgleich */
 function refSection(){ const R=refCfg(); if(!R) return ''; const lv=athLevel(); const gm=groupMix(); const grp=gm[0]?gm[0].group:null; const CG=(R.combine&&R.combine.gruppen)||{};
   let h='<p class="small muted" style="margin-top:0">Vergleich mit Profis und Leistungssportlern – <b>nur zur Orientierung, nie als Ziel</b>.</p>';
@@ -1682,13 +1671,6 @@ function refSection(){ const R=refCfg(); if(!R) return ''; const lv=athLevel(); 
   if(rows) h+='<div class="table-wrap"><table class="small"><thead><tr><th>Test</th><th>Wert</th><th>NFL-Combine '+esc(grp)+'</th><th>'+'Einordnung (geschätzt)</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
     '<p class="small muted">Perzentil = Anteil der Vergleichsgruppe, den du übertriffst. Combine: '+esc(GROUP_NAME[grp]||grp)+', '+(CG[grp].n||'')+' Spieler.</p>';
   else if(grp) h+='<p class="small muted">Noch keine passenden Tests (40 yd, Broad Jump, Vertical, 3-Cone, Pro Agility).</p>';
-  const sp=sprintProfile(); const NH=(R.fvp_normen||{}).horizontal||{}; const ref=lv?NH[lv.fvp_stufe]:null;
-  h+='<h3>Sprintprofil</h3>';
-  if(!sp) h+='<p class="small muted">Für ein Sprintprofil einen Sprinttest mit mindestens 3 Zwischenzeiten erfassen (z. B. 10 / 20 / 40 yd mit Lichtschranken).</p>';
-  else if(sp.old) h+='<p class="small muted">Letzter Sprint mit Zwischenzeiten vom '+fmtDate(sp.test.date)+' – älter als 8 Wochen, wirkt nicht mehr auf die Planung.</p>';
-  else { h+='<p class="small">Höchstgeschwindigkeit '+fmtNum(Math.round(sp.MSS*100)/100)+' m/s · Beschleunigung '+fmtNum(Math.round(sp.MAC*100)/100)+' m/s² · Leistung '+fmtNum(Math.round(sp.Pmax*10)/10)+' W/kg <span class="muted">(Test '+fmtDate(sp.test.date)+', Abweichung ±'+fmtNum(Math.round(sp.rmse*100)/100)+' s)</span></p>'+
-      '<p class="small">Profil: <b>'+(sp.typ==='kraft'?'antrittsschwach – Kraft beim Start ausbaufähig':sp.typ==='tempo'?'antrittsstark – Endgeschwindigkeit ausbaufähig':'ausgewogen')+'</b>'+(sp.unsure?' <span class="muted">(Zeiten passen schlecht zum Modell – wirkt nicht auf die Planung)</span>':'')+'</p>'+
-      (ref?'<p class="small muted">Leistung im Vergleich zu '+esc(ref.sport)+': '+fmtNum(ref.Pmax)+' W/kg. Spitzen-Werte (Rugby-Elite '+fmtNum((NH.rugby_EL||{}).Pmax)+' W/kg) zählen nur für die Form, nicht für die Höhe.</p>':''); }
   const jp=jumpProfile(); const NV=(R.fvp_normen||{}).vertikal||{}; const rv=lv?NV[lv.fvp_stufe]:null;
   h+='<h3>Sprungprofil</h3>';
   if(!jp) h+='<p class="small muted">Für ein Sprungprofil Squat Jumps ohne und mit Zusatzlast erfassen (Sprunghöhe in cm, z. B. mit einer Sprung-App aus Video gemessen).</p>';
@@ -1699,7 +1681,7 @@ function refSection(){ const R=refCfg(); if(!R) return ''; const lv=athLevel(); 
       '<p class="small">Profil: <b>'+(jp.typ==='tempo'?'kraftschwach – schwere Sprünge helfen':jp.typ==='kraft'?'schnellkraftschwach – leichte, reaktive Sprünge helfen':'ausgewogen')+'</b></p>'+
       '<p class="small muted">Streckweg '+fmtNum(Math.round(jp.hpo.m*100))+' cm'+(jp.hpo.est?' (geschätzt aus der Körpergröße)':'')+'.'+(rv?' Vergleich: '+esc(rv.sport)+' '+fmtNum(rv.Pmax)+' W/kg.':'')+'</p>';
   const RP=refProfilePrefs(); if(RP) h+='<p class="small">Wirkung auf die Planung (ab dem nächsten Block): '+esc(RP.txt.join('; '))+'. Nur die Reihenfolge der Übungen ändert sich – nie Last, Sätze oder RPE.</p>';
-  return pdet('v-ref','Einordnung & Profile', (n?n+' Test'+(n>1?'s':'')+' eingeordnet':'')+(sp&&!sp.old?(n?' · ':'')+'Sprintprofil':''), h); }
+  return pdet('v-ref','Einordnung & Profile', (n?n+' Test'+(n>1?'s':'')+' eingeordnet':''), h); }
 /* Profil: Position und Trainingstage */
 function athleteSection(){ const mix=posMix(); const main=mix[0]||null, sec=mix[1]||null; const days=trainingDays(); const dn={MON:'Mo',TUE:'Di',WED:'Mi',THU:'Do',FRI:'Fr',SAT:'Sa',SUN:'So'};
   const opt=posOptions;
@@ -3003,14 +2985,12 @@ function ovToday(today){
   else if(due.block && due.tpl && !due.offday){ const t=plTemplate(due.block, due.tpl); state='open'; title=plTplName(due.block, t.id, due.week);
     sub='ca. '+Math.min(sessionMax(), Math.round(t.time_min*plDurFactor()))+' min';
     btn=phBtn('Einheit starten','data-act="go" data-view="training"'); }
-  else if(isFieldDay(today)){ title='Kein Gym – '+((fieldCfg()||{}).name||'Feldtraining'); sub=((fieldCfg()||{}).time||'')+' · siehe unten'; }
   else { const n=plNextTraining(addDays(today,1)); sub=n?'Nächste Einheit: '+n.tpl+' · '+WD[weekdayOf(n.date)]+' '+fmtDate(n.date).slice(0,6):'Erholung';
     if(due.block && due.tpl && due.offday) btn='<button class="block" data-act="go" data-view="training">Trotzdem trainieren ('+esc(due.tpl)+')</button>'; }   // freiwillige Einheit am Ruhetag
   let h='<div class="section hero today-card"><div class="eyebrow">'+(state==='open'?'<span class="dot"></span>':'')+esc(dayLbl+(typ&&T.training?' · '+typ:''))+'</div>';
   h+=ovPhaseLine(today);
   h+='<div class="hero-title">'+tplNameHtml(title)+'</div><div class="hero-sub">'+esc(sub)+'</div>';
-  if(isFieldDay(today)){ const fc=fieldCfg(), fl=fieldLog(today);
-    h+='<div class="tc-row tc-weight"><span class="tc-k">'+esc(fc.time||'Feld')+'</span><span>'+esc(fc.name||'Football-Training')+'<br><span class="small muted">'+(fl?esc(fieldSummary(fl)):'ca. '+(fc.duration_min||90)+' min')+'</span></span><button class="small'+(fl?' link':'')+'" data-act="fieldLog" data-d="'+today+'">'+(fl?'ändern':'Erfassen')+'</button></div>'; }
+  if(fieldMark(today)) h+='<div class="tc-row tc-weight"><span class="tc-k">Abends</span><span>Feldtraining ('+esc(fieldMark(today).entry.haerte)+')<br><span class="small muted">entlastet die Einheit morgen</span></span><button class="small link" data-act="calEdit" data-id="'+fieldMark(today).entry.id+'">ändern</button></div>';
   const hints=[];
   if(T && T.entry) hints.push('Einstiegsphase: KH −'+NUT().entry.carb_minus_g+' g bis '+fmtDate(NUT().entry.until).slice(0,6));
   if(state==='open') restWarnings().forEach(w=>hints.push(w));
@@ -3044,33 +3024,13 @@ function ovWeekStrip(today, mon){
       const t=date<today?sc.tpl:up?up.tpl:null; if(t){ txt=t+(date<today?' ✗':''); any=true; }
       if(date>=today) act=' data-act="dayEdit" data-d="'+date+'"'; }
     if(!act && date<today) act=' data-act="dayPast" data-d="'+date+'"';   // vergangene Tage: Einheit nachtragen
-    if(isFieldDay(date)){ const fl=fieldLog(date); txt=(txt?txt+'+':'')+(fl&&fl.status==='ausgefallen'?'F✗':'F'); any=true; }
-    return '<div class="day'+(date===today?' today':'')+'"'+act+(act&&!s?'':'')+'><span class="wd">'+d+'</span><span class="dn">'+parseISO(date).getDate()+'</span>'+(done?'<span class="tp done claw-tp">'+CLAW+'<span class="sr-only">'+esc(txt)+' erledigt</span>'+(isFieldDay(date)?esc(txt.slice(txt.indexOf('+')))+'':'')+'</span>':'<span class="tp">'+esc(txt||'')+'</span>')+'</div>'; });
+    const fmk=fieldMark(date); if(fmk){ txt=(txt?txt+'+':'')+'F'; any=true; }   // Feldtraining-Vermerk im Kalender
+    return '<div class="day'+(date===today?' today':'')+'"'+act+(act&&!s?'':'')+'><span class="wd">'+d+'</span><span class="dn">'+parseISO(date).getDate()+'</span>'+(done?'<span class="tp done claw-tp">'+CLAW+'<span class="sr-only">'+esc(txt)+' erledigt</span>'+(fmk?esc(txt.slice(txt.indexOf('+')))+'':'')+'</span>':'<span class="tp">'+esc(txt||'')+'</span>')+'</div>'; });
   if(!any) return '';
   return '<div class="weekstrip">'+cells.join('')+'</div>';
 }
 ACT.hideInstall = ()=>{ S.settings.hideInstallHint=true; save(); render(); };
 
-function fieldDlgBody(){ const d=ui.fieldDraft; const c=fieldCfg()||{};
-  return '<p class="small muted">'+esc((c.name||'Football-Training')+' · Inhalte gibt das Team passend zur Phase vor. Nur die Intensität eintragen.')+'</p>'+
-    '<label>Wie intensiv war das Training?</label><div>'+FIELD_INT.map(([n,t])=>'<button class="chip" data-act="fieldSet" data-v="'+n+'" aria-pressed="'+(d.intensity===n)+'">'+n+' · '+esc(t)+'</button>').join('')+'</div>'; }
-function fieldDlgOpen(){ const d=ui.fieldDraft; const c=fieldCfg()||{};
-  openDlg((c.name||'Football-Training')+' · '+WD[weekdayOf(d.date)]+' '+fmtDate(d.date).slice(0,6), fieldDlgBody(),
-    '<button data-act="fieldCancel">Fand nicht statt</button>'+(fieldLog(d.date)?'<button data-act="fieldDel">Eintrag löschen</button>':'')+'<button class="primary" data-act="fieldSave">Speichern</button>'); }
-ACT.fieldLog = el=>{ const date=el.dataset.d||todayISO(); const l=fieldLog(date);
-  ui.fieldDraft={ date, intensity:l&&l.status==='absolviert'?fieldInt(l):null }; fieldDlgOpen(); };
-ACT.fieldSet = el=>{ ui.fieldDraft.intensity=Number(el.dataset.v); fieldDlgOpen(); };
-function fieldPut(rec){ S.fieldLogs=S.fieldLogs||[]; const i=S.fieldLogs.findIndex(l=>l.date===rec.date && l.kind!=='game');
-  if(i>=0){ rec.id=S.fieldLogs[i].id; rec.createdAt=S.fieldLogs[i].createdAt; S.fieldLogs[i]=rec; } else S.fieldLogs.push(rec); save(); closeDlg(); render(); }
-ACT.fieldSave = ()=>{ const d=ui.fieldDraft; const c=fieldCfg()||{};
-  if(!d.intensity){ toast('Bitte die Intensität (1–5) antippen.'); return; }
-  fieldPut({ id:uid('fld'), date:d.date, status:'absolviert', intensity:d.intensity, rpe:d.intensity*2, durationMin:c.duration_min||90, createdAt:new Date().toISOString() });
-  toast('Feldtraining gespeichert.'); };
-ACT.fieldCancel = ()=>{ const d=ui.fieldDraft; fieldPut({ id:uid('fld'), date:d.date, status:'ausgefallen', intensity:null, rpe:null, durationMin:null, createdAt:new Date().toISOString() }); toast('Als „fand nicht statt“ gespeichert.'); };
-ACT.fieldDel = ()=>{ const d=ui.fieldDraft; S.fieldLogs=(S.fieldLogs||[]).filter(l=>l.date!==d.date || l.kind==='game'); save(); closeDlg(); render(); toast('Eintrag gelöscht.'); };
-function fieldCard(date){ if(!isFieldDay(date)) return ''; const c=fieldCfg(); const l=fieldLog(date); const today=todayISO();
-  return '<div class="section field-card"><div class="eyebrow">'+(c.time?esc(c.time)+' · ':'')+'Feldtraining</div><div class="row between" style="align-items:center;margin-top:6px"><div><strong>'+esc(c.name||'Football-Training')+'</strong><div class="small muted">'+(l?esc(fieldSummary(l)):'ca. '+(c.duration_min||90)+' min · Inhalte vom Team')+'</div></div>'+
-    (date<=today ? '<button class="small'+(l?'':' primary')+'" data-act="fieldLog" data-d="'+date+'">'+(l?'ändern':'Erfassen')+'</button>' : '')+'</div></div>'; }
 
 const GAME_REGIONS=['knee','hip','lower_back','hamstrings','adductors','ankle','calf','shoulder','neck','wrist'];
 /* Spiel eintragen (nach dem Spiel, bis 3 Tage später) */
@@ -3127,28 +3087,37 @@ setInterval(()=>{ const els=document.querySelectorAll('.cd-live[data-t]'); if(!e
   els.forEach(el=>{ const ms=Number(el.dataset.t)-Date.now(); if(ms<=0) done=true; else el.innerHTML=cdSegs(ms); });
   if(done) render(); }, 1000);
 
-const CAL_KIND={ game:'Spiel', event:'Termin' };
+const CAL_KIND={ game:'Spiel', field:'Feldtraining', event:'Termin' };
+function calTitle(e){ return e.kind==='field' ? 'Feldtraining abends · '+(e.haerte||'mittel') : (e.title||CAL_KIND[e.kind]); }
 function calSection(){ const L=calSorted(); const td=todayISO(); const c=cdNext(); const up=L.filter(e=>e.date>=td);
   const sum=up.length ? (c&&L.some(e=>e.kind==='game')?(c.first?'Saisonstart ':'nächstes Spiel ')+fmtDateShort(c.g.date).slice(3):up.length+' Termine') : 'leer';
   let h='<details class="section cal-det pdet" id="cal-det"'+((ui.calOpen!=null?ui.calOpen:up.length>0)?' open':'')+'><summary><strong>Kalender</strong> <span class="small muted">· '+esc(sum)+'</span></summary>';
-  if(L.length) h+='<div class="cal-list">'+L.map(e=>'<div class="cal-row'+(e.date<td?' past':'')+'"><div><span class="cal-d">'+fmtDateShort(e.date)+(e.time?' · '+esc(e.time):'')+'</span><strong>'+esc(e.title||CAL_KIND[e.kind])+'</strong>'+(e.place?'<span class="small muted"> · '+esc(e.place)+'</span>':'')+'</div>'+
+  if(L.length) h+='<div class="cal-list">'+L.map(e=>'<div class="cal-row'+(e.date<td?' past':'')+'"><div><span class="cal-d">'+fmtDateShort(e.date)+(e.time?' · '+esc(e.time):'')+'</span><strong>'+esc(calTitle(e))+'</strong>'+(e.place?'<span class="small muted"> · '+esc(e.place)+'</span>':'')+'</div>'+
     '<span class="cal-k '+e.kind+'">'+CAL_KIND[e.kind]+'</span><button class="link" data-act="calEdit" data-id="'+e.id+'">ändern</button></div>').join('')+'</div>';
-  return h+'<button class="small" data-act="calNew">+ Termin oder Spiel</button></details>'; }
+  return h+'<button class="small" data-act="calNew">+ Spiel, Feldtraining oder Termin</button></details>'; }
 document.addEventListener('toggle', e=>{ if(e.target && e.target.id==='cal-det') ui.calOpen=e.target.open; }, true);
 function calDlgOpen(){ const d=ui.calDraft;
   openDlg(d.id?'Eintrag ändern':'Neuer Eintrag',
     '<label>Art</label><div>'+Object.entries(CAL_KIND).map(([k,l])=>'<button class="chip" data-act="calKind" data-v="'+k+'" aria-pressed="'+(d.kind===k)+'">'+l+'</button>').join('')+'</div>'+
-    '<div class="fields">'+inp('cal-date','Datum',d.date,'type="date"')+inp('cal-time',d.kind==='game'?'Kickoff':'Uhrzeit (optional)',d.time,'type="time"')+'</div>'+
-    inp('cal-title',d.kind==='game'?'Gegner (z. B. vs Vikings)':'Titel',d.title,'')+inp('cal-place','Ort (optional)',d.place,''),
+    (d.kind==='field'
+      ? '<div class="fields">'+inp('cal-date','Datum (Mo, Mi oder Fr)',d.date,'type="date"')+'</div>'+
+        '<label>Wie hart war bzw. wird es?</label><div>'+FIELD_HAERTE.map(([k,l])=>'<button class="chip" data-act="calHaerte" data-v="'+k+'" aria-pressed="'+((d.haerte||'mittel')===k)+'">'+l+'</button>').join('')+'</div>'+
+        '<p class="small muted">Feldtraining ist abends. Es entlastet nur die Gym-Einheit am nächsten Tag: '+esc(FIELD_HAERTE[Math.max(0,FIELD_HAERTE.findIndex(h=>h[0]===(d.haerte||'mittel')))][2])+'</p>'
+      : '<div class="fields">'+inp('cal-date','Datum',d.date,'type="date"')+inp('cal-time',d.kind==='game'?'Kickoff':'Uhrzeit (optional)',d.time,'type="time"')+'</div>'+
+        inp('cal-title',d.kind==='game'?'Gegner (z. B. vs Vikings)':'Titel',d.title,'')+inp('cal-place','Ort (optional)',d.place,'')),
     (d.id?'<button class="danger" data-act="calDel">Löschen</button>':'')+'<button data-act="closeDlg">Abbrechen</button><button class="primary" data-act="calSave">Speichern</button>'); }
-function calRead(){ const d=ui.calDraft; d.date=val('cal-date'); d.time=val('cal-time'); d.title=val('cal-title'); d.place=val('cal-place'); }
+function calRead(){ const d=ui.calDraft; d.date=val('cal-date'); if(d.kind==='field') return; d.time=val('cal-time'); d.title=val('cal-title'); d.place=val('cal-place'); }
 ACT.calNew = ()=>{ ui.calDraft={ id:null, kind:'game', date:'', time:'', title:'', place:'' }; calDlgOpen(); };
 ACT.calEdit = el=>{ const e=(S.calendar||[]).find(x=>x.id===el.dataset.id); if(!e) return; ui.calDraft=Object.assign({},e); calDlgOpen(); };
 ACT.calKind = el=>{ calRead(); ui.calDraft.kind=el.dataset.v; calDlgOpen(); };
+ACT.calHaerte = el=>{ calRead(); ui.calDraft.haerte=el.dataset.v; calDlgOpen(); };
 ACT.calSave = ()=>{ calRead(); const d=ui.calDraft;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date||'')){ toast('Bitte ein Datum wählen.'); return; }
   if(d.kind==='game' && !d.time){ toast('Bitte die Kickoff-Zeit eintragen.'); return; }
-  const rec={ id:d.id||uid('cal'), kind:d.kind, date:d.date, time:d.time||'', title:(d.title||'').trim(), place:(d.place||'').trim(), createdAt:d.createdAt||new Date().toISOString() };
+  if(d.kind==='field' && !fieldDayOk(d.date)){ toast('Feldtraining gibt es nur Montag, Mittwoch oder Freitag.'); return; }
+  if(d.kind==='field' && (S.calendar||[]).some(x=>x.kind==='field' && x.date===d.date && x.id!==d.id)){ toast('Für diesen Tag ist schon Feldtraining eingetragen.'); return; }
+  const rec={ id:d.id||uid('cal'), kind:d.kind, date:d.date, time:d.kind==='field'?'':(d.time||''), title:d.kind==='field'?'':(d.title||'').trim(), place:d.kind==='field'?'':(d.place||'').trim(), createdAt:d.createdAt||new Date().toISOString() };
+  if(d.kind==='field') rec.haerte=d.haerte||'mittel';
   S.calendar=S.calendar||[]; const i=S.calendar.findIndex(x=>x.id===rec.id); if(i>=0) S.calendar[i]=rec; else S.calendar.push(rec);
   save(); closeDlg(); render(); toast('Gespeichert.'); };
 ACT.calDel = ()=>{ const id=ui.calDraft.id; S.calendar=(S.calendar||[]).filter(x=>x.id!==id); save(); closeDlg(); render(); toast('Eintrag gelöscht.'); };
@@ -3157,7 +3126,7 @@ ACT.calDel = ()=>{ const id=ui.calDraft.id; S.calendar=(S.calendar||[]).filter(x
 function viewTraining(){
   if(ui.sessionId && ui.draft && sessionById(ui.sessionId) && !ui.logHidden) return logForm();
   const today=todayISO();
-  let h='<h1>Training</h1>'+coachEntry()+gameCard(today)+plSection()+fieldCard((ui.pl&&ui.pl.date)||today);
+  let h='<h1>Training</h1>'+coachEntry()+gameCard(today)+plSection();
   const ready=S.sessions.filter(s=>s.status==='geplant' && !s.planner && (s.plan||[]).length && s.plannedDate===today);
   if(ready.length) h='<h1>Training</h1>'+coachEntry()+'<h2>Heute angelegt</h2><div class="section sv-list">'+ready.map(s=>'<div class="sv-row"><button class="link sv-name" data-act="openSession" data-id="'+s.id+'" title="'+esc(s.name)+'">'+esc(s.name)+'</button><button class="small primary" data-act="startLog" data-id="'+s.id+'">Erfassen</button></div>').join('')+'</div>'+fieldCard(today)+gameCard(today);
   const saved=S.sessions.filter(s=>s.status==='geplant' && (s.plan||[]).length && s.plannedDate && s.plannedDate<today).sort(bySessionDate);
@@ -3393,7 +3362,7 @@ function plSection(){
   const back = p.date!==today ? ' · <button class="link" style="font:inherit;letter-spacing:inherit;padding:0;min-height:0;border:0" data-act="plDate" data-d="'+today+'">← heute</button>' : '';
   if(!t && !due.doneToday){ const n=plNextTraining(addDays(p.date,1));
     return '<div class="section"><div class="eyebrow">'+(p.date===today?'Heute':WD[weekdayOf(p.date)]+' '+fmtDate(p.date).slice(0,6))+back+'</div>'+
-      '<div style="font-size:var(--fs-2xl);font-weight:600;letter-spacing:-.03em;line-height:1.2;margin:8px 0 6px">'+(isFieldDay(p.date)?'Kein Gym – Feldtraining':'Ruhetag')+'</div>'+
+      '<div style="font-size:var(--fs-2xl);font-weight:600;letter-spacing:-.03em;line-height:1.2;margin:8px 0 6px">'+(fieldMark(p.date)?'Kein Gym – abends Feldtraining':'Ruhetag')+'</div>'+
       (n?'<div class="small muted">Nächste Einheit: <strong>'+esc(n.tpl)+'</strong> · '+WD[weekdayOf(n.date)]+' '+fmtDate(n.date).slice(0,6)+'</div><div class="row" style="margin-top:12px"><button data-act="plDate" data-d="'+n.date+'">Vorschau ansehen</button></div>':'')+'</div>'; }
   let h='<div class="section">';
   h+='<div class="eyebrow">'+(p.date===today?'Heute':WD[weekdayOf(p.date)]+' '+fmtDate(p.date).slice(0,6))+(due.offday?' · Ruhetag, freiwillig':'')+(b?' · '+esc((due.phase?due.phase.id+' · ':'')+'Woche '+due.week):'')+back+'</div>';
@@ -3549,7 +3518,7 @@ async function sbSync(reason){
 function sbSchedule(ms){ if(!sbReady()) return; clearTimeout(sb.timer); sb.timer=setTimeout(()=>sbSync('auto'), ms); }
 function sbOnLocalChange(){ if(!sbReady()) return; sb.dirty=true; sbStore(); if(!sb.syncing){ sb.state='ausstehend'; sbPaint(); } sbSchedule(3000); }
 /* Referenzdaten aus Supabase: Planer- und Ernährungsregeln aus dem Profil,
-   Datenbanken aus ref_docs, Teamdaten (Saison, Phasen, Feldtraining) aus team_season (M1.5) */
+   Datenbanken aus ref_docs, Teamdaten (Saison, Phasen, Spiele) aus team_season (M1.5) */
 async function sbRefLoad(force){
   if(!sbReady() || REF.loading) return false;
   if(!force && REF.at && Date.now()-new Date(REF.at).getTime() < 10*60*1000) return true;
@@ -3728,14 +3697,11 @@ ACT.adRole = async el=>{ const u=(TEAM.users||[]).find(x=>x.id===el.dataset.id);
 ACT.adActive = el=>{ const u=(TEAM.users||[]).find(x=>x.id===el.dataset.id); if(!u) return;
   confirmDlg(u.active?'Konto sperren':'Konto entsperren', u.active?esc(u.name||u.email)+' kann sich danach nicht mehr anmelden bzw. nichts mehr speichern. Die Daten bleiben erhalten.':esc(u.name||u.email)+' kann AOS wieder nutzen.', u.active?'Sperren':'Entsperren', async ()=>{
     try{ await sbApi('PATCH','/rest/v1/profiles?id=eq.'+u.id,{ active:!u.active },{ Prefer:'return=minimal' }); u.active=!u.active; render(); }catch(e){ toast(e.message); } }, u.active); };
-/* Teamkalender: Spiele und Feldtraining gelten für alle Athleten */
-function teamCalEditor(){ const T=sb.team||{}; const G=(T.games||[]).slice().sort((a,b)=>a.date<b.date?-1:1); const F=T.field||{}; const fd=F.days||[];
-  const dn={MON:'Mo',TUE:'Di',WED:'Mi',THU:'Do',FRI:'Fr',SAT:'Sa',SUN:'So'};
+/* Teamkalender: Spiele gelten für alle Athleten */
+function teamCalEditor(){ const T=sb.team||{}; const G=(T.games||[]).slice().sort((a,b)=>a.date<b.date?-1:1);
   let b='<p class="small"><strong>Spiele</strong></p>'+(G.length?'<ul class="small">'+G.map(g=>'<li>'+fmtDate(g.date)+' · '+esc(g.title||g.opponent||'Spiel')+' <button class="link" data-act="tcDel" data-id="'+esc(g.id)+'">entfernen</button></li>').join('')+'</ul>':'<p class="small muted">Keine Spiele eingetragen.</p>')+
     '<div class="fields">'+inp('tc-date','Datum','','type="date"')+inp('tc-title','Gegner / Bezeichnung','')+'</div><div class="row"><button data-act="tcAdd">Spiel eintragen</button></div>'+
-    '<p class="small"><strong>Feldtraining (Team)</strong></p><div class="chips7">'+DAY_KEYS.map(d=>'<button class="chip" data-act="tcDay" data-v="'+d+'" aria-pressed="'+fd.includes(d)+'">'+dn[d]+'</button>').join('')+'</div>'+
-    '<div class="fields">'+inp('tc-fstart','Feldtraining ab',F.start||'','type="date" data-chg="tcField"')+inp('tc-fdur','Dauer (min)',F.duration_min||'','inputmode="numeric" data-chg="tcField"')+'</div>'+
-    '<p class="small muted">Gilt für alle: AOS plant Spielwochen, Saisonphase und Einheiten an Feldtagen danach.</p>';
+    '<p class="small muted">Gilt für alle: AOS plant Spielwochen und Saisonphase danach. Feldtraining vermerkt jeder Athlet selbst im Kalender.</p>';
   return b; }
 async function tcSave(f){ try{ const t=await sbApi('GET','/rest/v1/team_season?select=data&id=eq.1'); const data=Object.assign({}, (t[0]&&t[0].data)||{}); f(data);
     await sbApi('PATCH','/rest/v1/team_season?id=eq.1',{ data },{ Prefer:'return=minimal' }); sb.team=data; sbStore(); await sbRefLoad(true); render(); toast('Teamkalender gespeichert'); }
@@ -3743,8 +3709,6 @@ async function tcSave(f){ try{ const t=await sbApi('GET','/rest/v1/team_season?s
 ACT.tcAdd = ()=>{ const d=val('tc-date'), t=val('tc-title').trim(); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ toast('Bitte ein Datum wählen.'); return; }
   tcSave(D=>{ D.games=(D.games||[]).concat([{ id:uid('game'), date:d, kind:'game', title:t||'Spiel', createdAt:new Date().toISOString() }]); }); };
 ACT.tcDel = el=>tcSave(D=>{ D.games=(D.games||[]).filter(g=>g.id!==el.dataset.id); });
-ACT.tcDay = el=>tcSave(D=>{ const F=D.field=Object.assign({}, D.field||{}); const v=el.dataset.v; const l=F.days||[]; F.days=DAY_KEYS.filter(k=>l.includes(v)?(k!==v&&l.includes(k)):(l.includes(k)||k===v)); });
-CHG.tcField = ()=>tcSave(D=>{ const F=D.field=Object.assign({}, D.field||{}); const s=val('tc-fstart'), m=val('tc-fdur'); if(s) F.start=s; if(m) F.duration_min=+m; });
 
 /* ---------- Ansicht „Team“ ---------- */
 function viewTeam(){

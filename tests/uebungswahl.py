@@ -27,7 +27,6 @@ JS = """([plan, ex, pos, opt])=>{
   if(opt.exp) S.profile.experience=opt.exp; if(opt.clean!=null) S.profile.cleanSafe=opt.clean;
   if(opt.pref){ S.profile.exPrefs=opt.pref; S.profile.imported={ level:'stark' }; }
   S.bodyweight=[{id:'b1',date:'2026-11-10',kg:opt.kg||90}];
-  if(opt.field) S.profile.locations.forEach(l=>{ if(l.id==='loc-field') l.days=opt.field; });
   if(opt.logged) S.sessions=opt.logged.map((d,i)=>({ id:'s'+i, plannedDate:d, status:'absolviert', log:{ exercises:[] }, createdAt:d+'T10:00:00Z' }));
   syncInit(); ensureProfileDefaults(); refSet(plan, ex, '', {nut:null,food:null,recipes:null});
   const C=tpContext(); const err=[]; const nm=id=>(REF.exMap[id]||{}).name_de||id;

@@ -228,18 +228,19 @@
    "kg": 80
   },
   {
-   "name": "CB Feld Mo/Do",
+   "name": "CB Feldtraining Mo/Mi/Fr",
    "pos": [
     [
      "CB",
      100
     ]
    ],
-   "field": [
-    1,
-    4
-   ],
-   "clean": true
+   "clean": true,
+   "feld": {
+    "MON": "mittel",
+    "WED": "hart",
+    "FRI": "locker"
+   }
   },
   {
    "name": "QB Einsteiger 2 Tage",
@@ -267,14 +268,15 @@
     "hamstring"
    ],
    "by": 1990,
-   "field": [
-    1,
-    4
-   ],
    "mob": {
     "overhead": false
    },
-   "clean": true
+   "clean": true,
+   "feld": {
+    "MON": "hart",
+    "WED": "hart",
+    "FRI": "mittel"
+   }
   }
  ]
 }
