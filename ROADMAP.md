@@ -1,6 +1,6 @@
 # AOS – Roadmap: Mehrbenutzer, Positionsgruppen, Coach, Ranglisten
 
-Stand: 04.12.2026 · Version 1
+Stand: 19.12.2026 · Version 1
 Fachliche Details: Mehrbenutzer-Spezifikation v1.8 in `AOS_DATA/docs` (Rollen, Datenmodell, Positionsgruppen, Onboarding und Einstieg, Coach-Übersicht, Ranglisten mit AOS-Kraftindex, Datenschutz).
 Dieses Repo ist öffentlich: Hier stehen nur Aufgaben und Termine, keine persönlichen Werte.
 
@@ -26,6 +26,7 @@ Dieses Repo ist öffentlich: Hier stehen nur Aufgaben und Termine, keine persön
 | **M5** | 11.–24.01.2027 | Coach-Übersicht | Coach sieht alle Athleten | 6 / 7 |
 | **M6** | 25.01.–07.02.2027 | Ranglisten mit AOS-Kraftindex | erste Ranglisten nach der Testwoche Anfang Februar | 6 / 7 |
 | **Stopp** | 01.03.–21.03.2027 | Funktionsstopp bis zum ersten Spiel | nur Fehlerbehebungen | – |
+| **E** | ab 19.12.2026 | Evidenz-System | neues Trainingswissen nur nach Freigabe in die Planung | 5 / 7 |
 | später | ab Saison | Nachrichten Coach → Athlet prüfen; alten GitHub-Token löschen | Entscheidung, ob nötig | 0 / 2 |
 
 **Leitlinien:** Große Umstellungen nur am Wochenende und an einem Phasenwechsel, damit das laufende Training nicht gestört wird. Teamstart mit Beginn des Feldtrainings im Jänner. Ab 01.03.2027 keine neuen Funktionen mehr.
@@ -125,6 +126,18 @@ Hinweis: Bestehende Profile planen weiter mit den bisherigen Vorlagen, bis der A
 - [x] **M6.5** Anzeige: Rangliste je Positionsgruppe und Pound for Pound ✅ 21.11.2026
 - [x] **M6.7** AOS-Kraftindex statt DOTS für Pound for Pound (football-spezifisch, Oba et al. 2014: e1RM / KG^b × 10; Referenz 140 kg Bank bei 100 kg → 106,7 im Klicktest; alte DOTS-Scores geleert, jede App rechnet neu) ✅ 03.12.2026
 - [ ] **M6.6** Prüfung: Athleten ohne Opt-in erscheinen nirgends; erste Ranglisten nach der Testwoche Anfang Februar
+
+## E · Evidenz-System (ab 19.12.2026)
+
+Neues Trainingswissen wird laufend gesucht und geprüft, ändert die Planung aber erst nach Freigabe durch den Admin. Regeln im eigenen Skill `.claude/skills/aos-sportwissenschaft/`, Ablage in `AOS_DATA/docs/evidenz/`.
+
+- [x] **E.1** Skill `aos-sportwissenschaft`: Rangfolge der Quellen, PubMed/Consensus zuerst, Evidenzstufen A/B/C (Sessionplaner 18.1), Amateur-Übertrag (19.1), feste Grenzen, Vorschlagsformat, Ablauf Vorschlag → Freigabe → Umsetzungs-Session; in `CLAUDE.md` eingetragen ✅ 19.12.2026
+- [x] **E.2** Ablage im Datenrepo: `vorschlaege/`, `angenommen/`, `abgelehnt/`, Übersicht `README.md`, Vorlage ✅ 19.12.2026
+- [x] **E.3** Quellenregister mit allen bereits geprüften Quellen (Evidenzcheck R1–R9, Kraftnormen, Anforderungsprofil, Praxisquellen, „nicht verwenden“) ✅ 19.12.2026
+- [ ] **E.4** Monatliche Recherche als geplante Aufgabe (höchstens 5 Vorschläge, nur A/B, schreibt nur Vorschläge + Issue, ändert nie Planung oder Code)
+- [x] **E.5** Testlauf von Hand: Beschleunigung 0–10 m für RB/WR/DB → Vorschlag EV-2026-12-01 und Issue #1 im Datenrepo ✅ 19.12.2026
+- [x] **E.6** Projektdokumente im Claude-Projekt „AOS“ aktualisiert (Quellen-Index, Evidenzcheck) ✅ 19.12.2026
+- [ ] **E.7** 👤 Laufend: Vorschläge im Issue annehmen, ablehnen oder zurückstellen; angenommene in einer eigenen Session umsetzen lassen
 
 ## Später
 
