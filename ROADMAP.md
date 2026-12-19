@@ -26,7 +26,7 @@ Dieses Repo ist öffentlich: Hier stehen nur Aufgaben und Termine, keine persön
 | **M5** | 11.–24.01.2027 | Coach-Übersicht | Coach sieht alle Athleten | 6 / 7 |
 | **M6** | 25.01.–07.02.2027 | Ranglisten mit AOS-Kraftindex | erste Ranglisten nach der Testwoche Anfang Februar | 6 / 7 |
 | **Stopp** | 01.03.–21.03.2027 | Funktionsstopp bis zum ersten Spiel | nur Fehlerbehebungen | – |
-| **E** | ab 19.12.2026 | Evidenz-System | neues Trainingswissen nur nach Freigabe in die Planung | 5 / 7 |
+| **E** | ab 19.12.2026 | Evidenz-System | neues Trainingswissen nur nach Freigabe in die Planung | 6 / 7 |
 | später | ab Saison | Nachrichten Coach → Athlet prüfen; alten GitHub-Token löschen | Entscheidung, ob nötig | 0 / 2 |
 
 **Leitlinien:** Große Umstellungen nur am Wochenende und an einem Phasenwechsel, damit das laufende Training nicht gestört wird. Teamstart mit Beginn des Feldtrainings im Jänner. Ab 01.03.2027 keine neuen Funktionen mehr.
@@ -134,7 +134,7 @@ Neues Trainingswissen wird laufend gesucht und geprüft, ändert die Planung abe
 - [x] **E.1** Skill `aos-sportwissenschaft`: Rangfolge der Quellen, PubMed/Consensus zuerst, Evidenzstufen A/B/C (Sessionplaner 18.1), Amateur-Übertrag (19.1), feste Grenzen, Vorschlagsformat, Ablauf Vorschlag → Freigabe → Umsetzungs-Session; in `CLAUDE.md` eingetragen ✅ 19.12.2026
 - [x] **E.2** Ablage im Datenrepo: `vorschlaege/`, `angenommen/`, `abgelehnt/`, Übersicht `README.md`, Vorlage ✅ 19.12.2026
 - [x] **E.3** Quellenregister mit allen bereits geprüften Quellen (Evidenzcheck R1–R9, Kraftnormen, Anforderungsprofil, Praxisquellen, „nicht verwenden“) ✅ 19.12.2026
-- [ ] **E.4** Monatliche Recherche als geplante Aufgabe (höchstens 5 Vorschläge, nur A/B, schreibt nur Vorschläge + Issue, ändert nie Planung oder Code)
+- [x] **E.4** Monatliche Recherche als geplante Aufgabe „AOS Evidenz-Recherche“, jeden 2. des Monats 20:23 (Wien), erster Lauf 02.01.2027 (höchstens 5 Vorschläge, nur A/B, schreibt nur Vorschläge + Issue, ändert nie Planung oder Code) ✅ 19.12.2026
 - [x] **E.5** Testlauf von Hand: Beschleunigung 0–10 m für RB/WR/DB → Vorschlag EV-2026-12-01 und Issue #1 im Datenrepo ✅ 19.12.2026
 - [x] **E.6** Projektdokumente im Claude-Projekt „AOS“ aktualisiert (Quellen-Index, Evidenzcheck) ✅ 19.12.2026
 - [ ] **E.7** 👤 Laufend: Vorschläge im Issue annehmen, ablehnen oder zurückstellen; angenommene in einer eigenen Session umsetzen lassen
