@@ -729,6 +729,23 @@ function syncTrack(){
   return changed;
 }
 
+/* Laufende Einheit auf zwei Geräten: win = jüngerer, lose = älterer Stand. Liefert den ergänzten Stand oder null (win gilt unverändert).
+   Eine beendete Einheit wird nie durch einen alten Zwischenstand ersetzt; Eingaben, die das andere Gerät noch nicht kannte, füllen leere Felder. */
+function draftMerge(win, lose, me){
+  const w=win.draft, l=lose.draft; if(win.log || !w) return null;
+  if(lose.log) return (w.openedAt||w.startedAt||'')<(lose.log.loggedAt||'') ? clone(lose) : null;
+  if(!l || !w.dev || !l.dev || w.dev===l.dev || (l.savedAt||'')<=(w.base||'')) return null;
+  const out=clone(win), d=out.draft; let ch=false; const key=e=>(e.planExId||'')+'|'+e.name;
+  const fill=(a,b,ks)=>ks.forEach(k=>{ if((a[k]==null||a[k]==='') && b[k]!=null && b[k]!==''){ a[k]=b[k]; ch=true; } });
+  fill(d, l, ['pain','notes','form','srpe','durationMin']);
+  l.exercises.forEach(le=>{ const e=d.exercises.find(x=>key(x)===key(le));
+    if(!e){ if(le.sets.some(setHasData)){ d.exercises.push(clone(le)); ch=true; } return; }
+    fill(e, le, ['note','fast']);
+    le.sets.forEach((x,j)=>{ if(e.sets[j]) fill(e.sets[j], x, SET_KEYS.concat('rs')); else if(setHasData(x)){ e.sets.push(clone(x)); ch=true; } }); });
+  if(!ch) return null;
+  d.base=[w.savedAt,l.savedAt,w.base||'',l.base||''].sort().pop(); d.dev=me; d.savedAt=new Date().toISOString(); return out;
+}
+
 /* Zusammenführen: lokaler Stand L + entfernter Stand R → neuer Stand + Bericht */
 function mergeData(L, R){
   const lm=syncRecords(L), rm=syncRecords(R);
@@ -756,7 +773,10 @@ function mergeData(L, R){
     else if(rm.has(k) && fp(lm.get(k))!==fp(rm.get(k))) inc(rep.keptLocal,k);
   });
   const m=new Map();
-  order.forEach(k=>{ if(stamps[k]===undefined) return; const w=decide(k); m.set(k, clone(w.side==='R'?rm.get(k):lm.get(k))); });
+  order.forEach(k=>{ if(stamps[k]===undefined) return; const w=decide(k); let v=clone(w.side==='R'?rm.get(k):lm.get(k));
+    if(k.startsWith('sessions:') && lm.has(k) && rm.has(k)){ const x=draftMerge(v, w.side==='R'?lm.get(k):rm.get(k), L.sync.deviceId);
+      if(x){ v=x; stamps[k]=new Date(Math.max(Date.now(), (Date.parse(w.t)||0)+1)).toISOString(); } }
+    m.set(k, v); });
   const res=clone(L); applyRecords(res, m);
   res.sync={ stamps, tombstones:tombs, deviceId:L.sync.deviceId, lastMerge:{ at:new Date().toISOString(), from:R.sync.deviceId||'', fileUpdatedAt:(R.meta&&R.meta.updatedAt)||'' } };
   return { data:res, report:rep };
@@ -1058,7 +1078,17 @@ function fieldsFor(e, pe){
 const LIVE_KEY='aos-live-v1';
 function isLive(){ const s=ui.sessionId&&ui.draft&&sessionById(ui.sessionId); return !!(s&&!s.log); }
 function logVisible(){ return ui.view==='training' && !!ui.sessionId && !!ui.draft && !ui.logHidden; }
-function liveSave(){ try{ if(ui.sessionId&&ui.draft) localStorage.setItem(LIVE_KEY, JSON.stringify({ sessionId:ui.sessionId, draft:ui.draft })); else localStorage.removeItem(LIVE_KEY); }catch(e){} }
+function liveStore(){ try{ if(ui.sessionId&&ui.draft) localStorage.setItem(LIVE_KEY, JSON.stringify({ sessionId:ui.sessionId, draft:ui.draft })); else localStorage.removeItem(LIVE_KEY); }catch(e){} }
+function liveSave(){ liveStore(); clearTimeout(DRAFT_T); if(isLive()) DRAFT_T=setTimeout(draftPersist, 800); }
+/* Automatisch zwischenspeichern: Der Zwischenstand liegt in der Einheit und geht mit dem Abgleich auf die anderen Geräte.
+   dev = Gerät der letzten Eingabe, base = jüngster schon übernommener Stand eines anderen Geräts (für draftMerge) */
+let DRAFT_T=null;
+function draftSig(d){ const x=clone(d); ['savedAt','dev','base'].forEach(k=>delete x[k]); return canon(x); }
+function draftHasData(d){ return !!(d.pain||d.notes||d.exercises.some(e=>e.note||e.sets.some(setHasData))); }
+function draftPersist(){ clearTimeout(DRAFT_T); if(!isLive()) return; const s=sessionById(ui.sessionId), dr=ui.draft;
+  if(s.draft ? draftSig(dr)===draftSig(s.draft) : !draftHasData(dr)) return;
+  const me=S.sync.deviceId; if(dr.dev && dr.dev!==me) dr.base=[dr.base||'',dr.savedAt||''].sort().pop();
+  dr.dev=me; dr.savedAt=new Date().toISOString(); s.draft=clone(dr); save(true); liveStore(); }
 function liveRestore(){ try{ const L=JSON.parse(localStorage.getItem(LIVE_KEY)||'null'); if(!L||!L.draft) return false; const s=sessionById(L.sessionId);
   if(!s){ localStorage.removeItem(LIVE_KEY); return false; } ui.sessionId=L.sessionId; ui.draft=L.draft; ui.logHidden=false; return !s.log; }catch(e){ return false; } }
 function clockTxt(iso){ const t=Math.max(0, Math.floor((Date.now()-new Date(iso).getTime())/1000)); const h=Math.floor(t/3600), m=Math.floor(t/60)%60, x=t%60;
@@ -1083,7 +1113,7 @@ function startLog(id){
   ui.sessionId=id;
   if(s.log) ui.draft=Object.assign(draftFromLog(s.log),{date:s.plannedDate||todayISO(), location:s.location||''});
   else if(s.draft && Array.isArray(s.draft.exercises)) ui.draft=clone(s.draft);   // zwischengespeichert, auch von einem anderen Gerät
-  else ui.draft={ date:s.plannedDate||todayISO(), location:s.location||'', form:(s.planner&&s.planner.checkin&&s.planner.checkin.readiness)||null, durationMin:null, pain:'', notes:'', startedAt:(s.plannedDate && s.plannedDate<todayISO()) ? null : new Date().toISOString(),
+  else ui.draft={ openedAt:new Date().toISOString(), date:s.plannedDate||todayISO(), location:s.location||'', form:(s.planner&&s.planner.checkin&&s.planner.checkin.readiness)||null, durationMin:null, pain:'', notes:'', startedAt:(s.plannedDate && s.plannedDate<todayISO()) ? null : new Date().toISOString(),
     exercises:s.plan.map(pe=>({planExId:pe.id, name:pe.name, variant:pe.variant, metric:pe.metric||'kraft',
       sets:warmupSets(pe).map(([w,r])=>Object.assign(emptySet(),{wu:true, pk:w, pr:r})).concat(Array.from({length:pe.sets||1},emptySet)), note:'', fast:null})) };
   render(); window.scrollTo(0,0);
@@ -1309,7 +1339,6 @@ function autoTests(s){ if(!s || !s.planner || !s.log) return 0; const b=blockByI
   return n; }
 function draftBad(dr){ const bad=[]; dr.exercises.forEach(e=>e.sets.forEach((x,j)=>SET_KEYS.forEach(k=>{ if(Number.isNaN(x[k])) bad.push(e.name+' Satz '+(j+1)); })));
   if(Number.isNaN(dr.durationMin)) bad.push('Dauer'); return bad; }
-/* Zwischenspeichern: Stand in der Einheit sichern (geht über das AOS-Konto auch auf die anderen Geräte), Einheit läuft weiter */
 /* Beenden: Sind Übungen ganz ohne eingetragenen Arbeitssatz, fragt AOS, ob die Einheit nur teilweise geschafft wurde */
 ACT.finishLog = ()=>{ const dr=ui.draft; if(!dr) return;
   const open=dr.exercises.filter(e=>!e.sets.some(x=>!x.wu && setHasData(x))).map(e=>e.name);
@@ -1318,9 +1347,6 @@ ACT.finishLog = ()=>{ const dr=ui.draft; if(!dr) return;
     '<button data-act="finishAs" data-st="teilweise">Nur teilweise</button><button class="primary" data-act="finishAs" data-st="absolviert">Komplett</button>'); };
 ACT.finishAs = el=>{ closeDlg(); ACT.saveLog(el); };
 ACT.formEdit = ()=>{ ui.formEdit=ui.sessionId; render(); };
-ACT.saveDraft = ()=>{ const s=sessionById(ui.sessionId); if(!s||s.log||!ui.draft) return;
-  const d=clone(ui.draft); d.savedAt=new Date().toISOString(); s.draft=d; save(); liveSave();
-  toast('Zwischengespeichert '+new Date().toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})+' – die Einheit läuft weiter'); };
 ACT.abortLog = ()=>confirmDlg('Einheit abbrechen?','Die eingetragenen Werte dieser Einheit werden verworfen. Die Einheit bleibt geplant.','Abbrechen',()=>{
   const s=sessionById(ui.sessionId); if(s && s.draft){ delete s.draft; save(); } logClear(); wakeOff(); render(); }, true);
 ACT.saveLog = el=>{
@@ -1331,7 +1357,7 @@ ACT.saveLog = el=>{
   if(dr.date!==s.plannedDate){ s.moves=s.moves||[]; s.moves.push({from:s.plannedDate,to:dr.date,at:new Date().toISOString(),note:'bei Erfassung'}); s.plannedDate=dr.date; s.week=mondayOf(dr.date); }
   s.location=dr.location;
   const first=!s.log;
-  const log=clone(dr); delete log.date; delete log.location; delete log.savedAt;
+  const log=clone(dr); delete log.date; delete log.location; ['savedAt','dev','base','openedAt'].forEach(k=>delete log[k]);
   if(first && log.startedAt){ log.endedAt=new Date().toISOString(); log.durationMin=Math.max(1, Math.round((Date.parse(log.endedAt)-Date.parse(log.startedAt))/60000)); }
   // Aufwärmsätze getrennt speichern: Auswertungen (letzte Leistung, e1RM, Tests, Belastung) zählen nur Arbeitssätze
   log.exercises.forEach(e=>{ const W=e.sets.filter(x=>x.wu), K=e.sets.filter(x=>!x.wu);
@@ -3128,7 +3154,7 @@ function viewTraining(){
   const today=todayISO();
   let h='<h1>Training</h1>'+coachEntry()+gameCard(today)+plSection();
   const ready=S.sessions.filter(s=>s.status==='geplant' && !s.planner && (s.plan||[]).length && s.plannedDate===today);
-  if(ready.length) h='<h1>Training</h1>'+coachEntry()+'<h2>Heute angelegt</h2><div class="section sv-list">'+ready.map(s=>'<div class="sv-row"><button class="link sv-name" data-act="openSession" data-id="'+s.id+'" title="'+esc(s.name)+'">'+esc(s.name)+'</button><button class="small primary" data-act="startLog" data-id="'+s.id+'">Erfassen</button></div>').join('')+'</div>'+fieldCard(today)+gameCard(today);
+  if(ready.length) h='<h1>Training</h1>'+coachEntry()+'<h2>Heute angelegt</h2><div class="section sv-list">'+ready.map(s=>'<div class="sv-row"><button class="link sv-name" data-act="openSession" data-id="'+s.id+'" title="'+esc(s.name)+'">'+esc(s.name)+'</button><button class="small primary" data-act="startLog" data-id="'+s.id+'">Erfassen</button></div>').join('')+'</div>'+gameCard(today);
   const saved=S.sessions.filter(s=>s.status==='geplant' && (s.plan||[]).length && s.plannedDate && s.plannedDate<today).sort(bySessionDate);
   if(saved.length){ h+='<h2>Nicht erfasst</h2><div class="section sv-list">'+saved.map(s=>{ const ov=s.plannedDate&&s.plannedDate<today; const id=(s.planner&&s.planner.templateId)||s.name;
       return '<div class="sv-row"><button class="link sv-name" data-act="openSession" data-id="'+s.id+'" title="'+esc(s.name)+'">'+esc(id)+' <span class="small muted">'+(s.plannedDate?fmtDateShort(s.plannedDate):'ohne Termin')+(ov?' · nicht erfasst':'')+'</span></button><button class="small primary" data-act="startLog" data-id="'+s.id+'">Erfassen</button></div>'; }).join('')+'</div>'; }
@@ -3395,10 +3421,16 @@ const GH_OLD_KEY = 'aos-github-v1';   // alter GitHub-Token: wird beim Start von
 function canon(v){ if(Array.isArray(v)) return '['+v.map(canon).join(',')+']'; if(v&&typeof v==='object') return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}'; return JSON.stringify(v===undefined?null:v); }
 function syncSig(d){ const o={}; syncRecords(d).forEach((v,k)=>o[k]=v); return canon([o, d.sync&&d.sync.stamps||{}, d.sync&&d.sync.tombstones||{}]); }
 function applyMerged(d){
+  const live=isLive(), had=live&&!!sessionById(ui.sessionId).draft;
   S=d; syncInit(); ensureProfileDefaults();
   if(storageOK){ try{ localStorage.setItem(AOS_KEY, JSON.stringify(S)); }catch(e){} }
   // Offene Eingaben (Dialog, Protokoll in Arbeit) nicht unter den Fingern neu zeichnen
   const dlg=document.getElementById('dlg');
+  // Laufende Einheit: neueren Zwischenstand des anderen Geräts übernehmen; dort beendet oder abgebrochen → hier schließen
+  if(live){ const s=sessionById(ui.sessionId);
+    if(!s || s.log || (had && !s.draft)){ if(dlg && dlg.open) closeDlg(); logClear(); wakeOff(); render(); toast(s&&s.log?'Einheit wurde auf einem anderen Gerät beendet':'Einheit wurde auf einem anderen Gerät abgebrochen'); return; }
+    if(s.draft && s.draft.savedAt!==ui.draft.savedAt){ ui.draft=clone(s.draft); liveStore();
+      if(logVisible() && !(dlg && dlg.open)){ const f=document.activeElement&&document.activeElement.id; render(); const el=f&&document.getElementById(f); if(el) el.focus({preventScroll:true}); return; } } }
   if((dlg && dlg.open) || logVisible()){ sb.renderPending=true; renderShell(); }
   else { render(); }
 }
@@ -3501,6 +3533,7 @@ async function sbSync(reason){
   sb.syncing=true; sb.state='laeuft'; sbPaint();
   try{
     const uid0=sbUid(); const rows=await sbPullRows(); const remote=new Map(rows.map(r=>[r.key,{ t:sbIso(r.updated_at), del:r.deleted }]));
+    draftPersist();   // offene Eingaben zuerst sichern, damit sie beim Zusammenführen zählen
     const res=mergeData(S, sbDocOf(rows));
     if(syncSig(res.data)!==syncSig(S)) applyMerged(res.data);
     if(sb.pulled!==uid0){ sb.pulled=uid0; if(obNeeded()||cobNeeded()) render(); }
@@ -3746,6 +3779,7 @@ ACT.syncInfo = ()=>{ if(!sbReady()){ toast('Nicht angemeldet – Profil → AOS-
 
 /* Automatisch abgleichen: beim Start, beim Zurückkehren in die App, wenn wieder Netz da ist, und vor dem Verlassen */
 document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState!=='visible') draftPersist();
   if(!sbReady()) return;
   if(document.visibilityState==='visible'){ refLoad(); if(!sb.lastOk || Date.now()-new Date(sb.lastOk).getTime()>20000 || sb.dirty) sbSync('fokus'); }
   else if(sb.dirty) sbSync('verlassen');

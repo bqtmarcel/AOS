@@ -172,7 +172,7 @@ FLOW = """(async()=>{
   if(ui.sessionId!==sid || !document.querySelector('.live-bar')) return 'Laufende Einheit geht beim Wechsel der Ansicht verloren';
   if(!localStorage.getItem('aos-live-v1')) return 'Laufende Einheit nicht auf dem Gerät gesichert';
   document.querySelector('.live-bar').click(); if(!document.querySelector('[data-act="finishLog"]')) return 'Zurück zur laufenden Einheit klappt nicht';
-  ACT.saveDraft(); if(!sessionById(sid).draft) return 'Zwischenspeichern speichert nichts';
+  await new Promise(r=>setTimeout(r,1000)); if(!sessionById(sid).draft) return 'Eingetragener Satz wird nicht automatisch zwischengespeichert';
   document.querySelector('[data-act="finishLog"]').click(); { const fa=document.querySelector('[data-act="finishAs"][data-st="absolviert"]'); if(fa) fa.click(); } document.querySelectorAll('.fin').forEach(x=>x.remove());
   if(document.getElementById('rest-bar')) return 'Pausentimer bleibt nach dem Speichern';
   const done=sessionById(sid); if(done.draft || !done.log || done.log.durationMin==null) return 'Dauer oder Zwischenstand nach dem Beenden falsch';
@@ -256,6 +256,54 @@ async def run(browser, width):
         errors.append('Ablauf Training: ' + str(r))
     await ctx.close()
     return clicks, errors
+
+async def zwei_geraete_test(browser, sbr, errors):
+    """Laufende Einheit auf iPhone und Laptop: Sätze wandern automatisch mit, nichts geht verloren, Beenden gilt für beide."""
+    pages = []
+    for w in (390, 1280):
+        ctx = await browser.new_context(viewport={'width': w, 'height': 900})
+        await ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith('file:') else r.abort())
+        await ctx.route('https://*.supabase.co/**', sbr)
+        page = await ctx.new_page(); page.on('pageerror', lambda e: errors.append('Zwei Geräte: ' + str(e)))
+        await page.goto(ROOT.as_uri()); await page.wait_for_timeout(500)
+        await page.evaluate("()=>{ ui.view='profil'; ui.profOpen={sb:true}; render(); }")
+        await page.fill('#sb-email', 'athlet@test.invalid'); await page.click('[data-act="sbCode"]'); await page.wait_for_timeout(100)
+        await page.fill('#sb-otp', '123456'); await page.click('[data-act="sbVerify"]'); await page.wait_for_timeout(500)
+        pages.append(page)
+    a, b = pages
+    sync = "async()=>{ await new Promise(r=>setTimeout(r,30)); while(sb.syncing) await new Promise(r=>setTimeout(r,20)); await sbSync('test'); }"
+    val = "([i,k])=>ui.draft&&ui.draft.exercises[0].sets[i][k]"
+    def soll(ist, erwartet, text):
+        if ist != erwartet: errors.append(f'Zwei Geräte: {text} (ist {ist!r}, soll {erwartet!r})')
+    async def neu(sid):
+        await a.evaluate("""sid=>{ S.sessions.push({ id:sid, name:'Test', week:mondayOf(todayISO()), plannedDate:todayISO(), location:'', blockId:null, status:'geplant', moves:[], log:null,
+            plan:[{ id:'x1', name:'Testübung', variant:'', metric:'kraft', sets:3, reps:'5' }] }); save(); }""", sid)
+        await a.evaluate(sync); await b.evaluate(sync)
+        await a.evaluate("sid=>startLog(sid)", sid)
+    await neu('zg1')
+    # Satz am iPhone ohne weiteres Zutun: nach wenigen Sekunden im Konto, am Laptop fortsetzbar
+    await a.fill('#s-0-0-reps', '5'); await a.fill('#s-0-0-kg', '60'); await a.wait_for_timeout(4600)
+    await b.evaluate(sync); await b.evaluate("startLog('zg1')")
+    soll(await b.evaluate(val, [0, 'kg']), 60, 'Satz kommt nicht automatisch am Laptop an')
+    # Laptop macht weiter, iPhone übernimmt den neueren Stand
+    await b.fill('#s-0-1-reps', '4'); await b.evaluate(sync); await a.evaluate(sync)
+    soll(await a.evaluate(val, [1, 'reps']), 4, 'offenes iPhone übernimmt den Satz vom Laptop nicht')
+    soll(await a.input_value('#s-0-1-reps'), '4', 'Satz vom Laptop wird am iPhone nicht angezeigt')
+    # Beide tragen gleichzeitig verschiedene Sätze ein: beide bleiben erhalten
+    await a.fill('#s-0-1-kg', '62'); await b.fill('#s-0-2-reps', '3')
+    await b.evaluate(sync); await a.evaluate(sync); await b.evaluate(sync)
+    for name, page in (('iPhone', a), ('Laptop', b)):
+        soll([await page.evaluate(val, [1, 'kg']), await page.evaluate(val, [2, 'reps'])], [62, 3], f'gleichzeitige Eingaben am {name} unvollständig')
+    # Am Laptop beendet, während am iPhone noch eine Eingabe offen ist: Protokoll bleibt, iPhone schließt die Einheit
+    await b.evaluate("ACT.saveLog({dataset:{st:'absolviert'}})"); await b.evaluate(sync)
+    await a.fill('#s-0-2-kg', '70'); await a.evaluate(sync); await b.evaluate(sync)
+    for name, page in (('iPhone', a), ('Laptop', b)):
+        soll(await page.evaluate("()=>{ const s=sessionById('zg1'); return [!!s.log, !!s.draft, !!ui.draft, s.log&&['savedAt','dev','base','openedAt'].some(k=>k in s.log)]; }"), [True, False, False, False], f'beendete Einheit am {name} falsch')
+    # Abbrechen gilt ebenfalls für beide
+    await neu('zg2'); await a.fill('#s-0-0-reps', '5'); await a.evaluate(sync); await b.evaluate(sync); await b.evaluate("()=>{ document.querySelectorAll('.fin').forEach(x=>x.remove()); startLog('zg2'); }")
+    await a.evaluate("()=>{ ACT.abortLog(); }"); await a.click('#dlg button.danger'); await a.evaluate(sync); await b.evaluate(sync)
+    soll(await b.evaluate("[!!ui.draft, !!sessionById('zg2').draft]"), [False, False], 'abgebrochene Einheit läuft am Laptop weiter')
+    for page in pages: await page.context.close()
 
 async def supabase_test(browser):
     """Abgleich mit Supabase gegen eine nachgebaute Datenbank: Login per Code, Hochladen, Änderung eines anderen Geräts,
@@ -436,6 +484,7 @@ async def supabase_test(browser):
     if await page.evaluate("!!document.getElementById('onboarding') || !!ui.ob"): errors.append('Zweites Gerät: Onboarding erscheint trotz eingerichtetem Konto')
     if await page.evaluate("S.profile.name") != 'Eingerichtet': errors.append('Zweites Gerät: Profil kam nicht aus Supabase')
     await ctx.close()
+    await zwei_geraete_test(browser, sbr, errors)
     # Reines Coach-Konto: Coach-Onboarding, nur Team und Profil, Athletenliste nach eigenen Gruppen
     team['roles'] = ['coach']
     db['profile:_'] = {'data': {'name': 'Coach', 'positions': []}, 'updated_at': '2026-01-03T00:00:00.000Z', 'deleted': False}
