@@ -47,6 +47,7 @@ jobs:
   aenderungen:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
     outputs:
       datenbank: ${{ steps.d.outputs.datenbank }}
     steps:
@@ -55,10 +56,12 @@ jobs:
       - name: Hat sich die Datenbank geändert?
         id: d
         env:
-          VORHER: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # Ohne bekannten Vorgänger (Start von Hand, neuer Branch) sicherheitshalber ja. Die Action ist wiederholbar.
-          if git cat-file -e "$VORHER^{commit}" 2>/dev/null && git diff --quiet "$VORHER" HEAD -- supabase .github/workflows/supabase.yml; then w=nein; else w=ja; fi
+          # Verglichen wird mit dem letzten vollständig grünen Lauf, nicht mit dem letzten Push: Ist der Datenbank-Schritt einmal
+          # gescheitert, holt ihn der nächste Lauf nach. Ohne bekannten Vorgänger sicherheitshalber ja (die Action ist wiederholbar).
+          VORHER=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
+          if [ -n "$VORHER" ] && git cat-file -e "$VORHER^{commit}" 2>/dev/null && git diff --quiet "$VORHER" HEAD -- supabase .github/workflows/supabase.yml; then w=nein; else w=ja; fi
           echo "datenbank=$w" | tee -a "$GITHUB_OUTPUT"
 
   datenbank:

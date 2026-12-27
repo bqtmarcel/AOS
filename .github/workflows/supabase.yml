@@ -63,9 +63,9 @@ jobs:
           if [ "$code" != "200" ]; then echo "::error::E-Mail-Versand nicht gespeichert (HTTP $code)"; jq -r '.message? // empty' /tmp/smtp.json; exit 1; fi
           jq '{smtp_host, smtp_port, smtp_admin_email, rate_limit_email_sent}' /tmp/smtp.json
       - name: Datenbankstruktur aktualisieren
-        run: supabase db push --remote --yes -p "$SUPABASE_DB_PASSWORD"
+        run: supabase db push --linked --yes -p "$SUPABASE_DB_PASSWORD"
       - name: Zugriffsregeln prüfen
-        run: supabase test db --remote --yes
+        run: supabase test db --linked --yes
       - name: Admin-Funktion bereitstellen (Einladungen)
         # Den geheimen Schlüssel holt die Action über das Access Token und gibt ihn nur an die Funktion weiter (nie ins Log, nie in die App).
         run: |
