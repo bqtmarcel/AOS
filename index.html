@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AOS">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://sraocwhvkisomjjoqznr.supabase.co https://world.openfoodfacts.org https://raw.githubusercontent.com; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tY6iyrk9Zfln+Fx/mKTwSqbGtM3B+pwv0Z9yDH4Nckk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://sraocwhvkisomjjoqznr.supabase.co https://world.openfoodfacts.org https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>AOS – Athlete Operating System</title>
 <style>
@@ -3633,7 +3633,7 @@ function rankingSection(){
   else { const disc=ui.rkDisc||'total'; const grpSel=ui.rkGrp||'alle';
     b+='<div>'+[['total','Total'],['squat','Kniebeuge'],['bench','Bank'],['hinge','Kreuzheben'],['broad','Broad Jump']].map(([k,n])=>'<button class="chip" data-act="rkDisc" data-v="'+k+'" aria-pressed="'+(disc===k)+'">'+n+'</button>').join('')+'</div>';
     const groups=[...new Set(R.map(r=>r.grp).filter(Boolean))].sort();
-    b+='<div>'+[['alle','Pound for Pound']].concat(groups.map(g=>[g,GROUP_NAME[g]||g])).map(([k,n])=>'<button class="chip" data-act="rkGrp" data-v="'+k+'" aria-pressed="'+(grpSel===k)+'">'+esc(n)+'</button>').join('')+'</div>';
+    b+='<div>'+[['alle','Pound for Pound']].concat(groups.map(g=>[g,GROUP_NAME[g]||g])).map(([k,n])=>'<button class="chip" data-act="rkGrp" data-v="'+esc(k)+'" aria-pressed="'+(grpSel===k)+'">'+esc(n)+'</button>').join('')+'</div>';
     const pfp=grpSel==='alle' && disc!=='broad'; const L=R.filter(r=>r.discipline===disc && (grpSel==='alle'||r.grp===grpSel) && (!pfp||r.score!=null)).sort((a,c)=>pfp?(c.score-a.score):(c.value-a.value));
     b+=L.length?'<table class="nostack"><thead><tr><th>#</th><th>Name</th><th style="text-align:right">'+(pfp?'Index':disc==='broad'?'cm':'kg')+'</th></tr></thead><tbody>'+L.map((r,i)=>'<tr'+(r.athlete_id===sbUid()?' style="font-weight:600"':'')+'><td>'+(i+1)+'</td><td>'+esc(r.name||'—')+' <span class="muted small">'+esc(r.grp)+'</span></td><td style="text-align:right">'+fmtNum(pfp?r.score:r.value)+'</td></tr>').join('')+'</tbody></table>':'<p class="small muted">Keine Einträge.</p>';
     b+='<p class="small muted">'+(pfp?'Pound for Pound vergleicht über den AOS-Kraftindex: Last im Verhältnis zum Körpergewicht, mit Formeln aus Studien an Football-Spielern, damit leichte und schwere Spieler fair verglichen werden. ':'')+'<button class="link" data-act="rkReload">aktualisieren</button></p>'; }
@@ -3670,7 +3670,8 @@ async function teamLoadAthletes(){ TEAM.loading='team'; render();
   try{ const P=await sbApi('GET','/rest/v1/profiles?select=id,name,roles,active&order=name'); const rows=[];
     for(let start=0;;start+=1000){ const r=await sbApi('GET','/rest/v1/records?select=athlete_id,key,data,updated_at,deleted&or=(key.like.%22sessions:*%22,key.like.%22bodyweight:*%22,key.eq.%22profile:_%22,key.like.%22tests:*%22,key.like.%22goals:*%22)&order=athlete_id,key', null, { 'Range-Unit':'items', Range:start+'-'+(start+999) }); rows.push(...r); if(r.length<1000) break; }
     const by={}; rows.forEach(r=>{ (by[r.athlete_id]=by[r.athlete_id]||[]).push(r); });
-    TEAM.athletes=P.filter(p=>p.active && (p.roles||[]).includes('athlete')).map(p=>{ let D; try{ D=migrate(sbDocOf(by[p.id]||[])); }catch(e){ D=seedData(); } return teamDocSummary(D, p); });
+    TEAM.athletes=P.filter(p=>p.active && (p.roles||[]).includes('athlete')).map(p=>{ try{ return teamDocSummary(migrate(sbDocOf(by[p.id]||[])), p); }   // kaputte Daten eines Athleten dürfen die Übersicht nicht blockieren
+      catch(e){ const a=teamDocSummary(seedData(), p); a.name=p.name||'—'; a.hints=[['bad','Daten nicht lesbar']]; return a; } });
     TEAM.err=''; }
   catch(e){ TEAM.err=e.message; }
   TEAM.loading=''; render(); }
@@ -3690,12 +3691,12 @@ function coachSection(){
   return '<section class="card"><h2>Athleten</h2><p class="small muted">Nur lesen. Gewicht und Beschwerden sind vertraulich und nur für Coach und Admin sichtbar.</p>'+b+'</section>'; }
 function coachDetail(){ const a=(TEAM.athletes||[]).find(x=>x.id===TEAM.detail); if(!a) return '';
   const D=a.D; let h='<p><button class="link" data-act="teamBack">← zurück zur Liste</button></p><h1>'+esc(a.name)+'</h1><p class="small muted">'+esc(a.grp)+' · '+esc(a.phase)+' · diese Woche '+a.week+' / '+a.plannedN+' Einheiten</p>';
-  h+='<section class="card"><h2>Letzte Einheiten</h2>'+(a.logged.length?'<table><thead><tr><th>Datum</th><th>Einheit</th><th>Dauer</th><th>Übungen</th></tr></thead><tbody>'+a.logged.slice(-10).reverse().map(s=>'<tr><td>'+fmtDateShort(sessionDate(s))+'</td><td>'+esc(s.title||((s.planner||{}).templateId)||'Einheit')+'</td><td>'+(s.log.durationMin?s.log.durationMin+' min':'—')+'</td><td class="small">'+(s.log.exercises||[]).slice(0,6).map(e=>esc(e.name||'')+': '+esc(setsTxt(e))).join('<br>')+'</td></tr>').join('')+'</tbody></table>':'<p class="small muted">Noch keine.</p>')+'</section>';
+  h+='<section class="card"><h2>Letzte Einheiten</h2>'+(a.logged.length?'<table><thead><tr><th>Datum</th><th>Einheit</th><th>Dauer</th><th>Übungen</th></tr></thead><tbody>'+a.logged.slice(-10).reverse().map(s=>'<tr><td>'+fmtDateShort(sessionDate(s))+'</td><td>'+esc(s.title||((s.planner||{}).templateId)||'Einheit')+'</td><td>'+(s.log.durationMin?esc(s.log.durationMin)+' min':'—')+'</td><td class="small">'+(s.log.exercises||[]).slice(0,6).map(e=>esc(e.name||'')+': '+esc(setsTxt(e))).join('<br>')+'</td></tr>').join('')+'</tbody></table>':'<p class="small muted">Noch keine.</p>')+'</section>';
   const BW=(D.bodyweight||[]).filter(b=>b.kg!=null).sort((x,y)=>x.date<y.date?1:-1).slice(0,8);
   h+='<section class="card"><h2>Körpergewicht</h2>'+(BW.length?'<p>'+BW.map(b=>fmtDateShort(b.date)+': '+fmtNum(b.kg)+' kg').join(' · ')+'</p>':'<p class="small muted">Keine Messungen.</p>')+'</section>';
   const T={}; (D.tests||[]).filter(t=>t.date).sort((x,y)=>x.date<y.date?1:-1).forEach(t=>{ if(!T[t.name]) T[t.name]=t; });
   h+='<section class="card"><h2>Tests (jeweils der letzte)</h2>'+(Object.keys(T).length?'<table><thead><tr><th>Test</th><th>Wert</th><th>Datum</th></tr></thead><tbody>'+Object.values(T).map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+esc(testValueText(t))+'</td><td>'+fmtDateShort(t.date)+'</td></tr>').join('')+'</tbody></table>':'<p class="small muted">Keine Tests.</p>')+'</section>';
-  const I=(D.profile||{}).imported; if(I) h+='<section class="card"><h2>Eigenes Trainingssystem</h2><p class="small">Übernommen am '+fmtDate(I.at)+' · Football-Check '+I.score+' / 12 ('+esc(SYS_LEVEL[I.level]||'')+')'+(I.split?' · '+esc(I.split):'')+'</p>'+(((D.profile||{}).exPrefs||[]).length?'<p class="small muted">Vorlieben: '+esc(D.profile.exPrefs.slice(0,10).map(id=>(REF.exMap[id]||{}).name_de||id).join(', '))+'</p>':'')+'</section>';
+  const I=(D.profile||{}).imported; if(I) h+='<section class="card"><h2>Eigenes Trainingssystem</h2><p class="small">Übernommen am '+fmtDate(I.at)+' · Football-Check '+esc(I.score)+' / 12 ('+esc(SYS_LEVEL[I.level]||'')+')'+(I.split?' · '+esc(I.split):'')+'</p>'+(((D.profile||{}).exPrefs||[]).length?'<p class="small muted">Vorlieben: '+esc(D.profile.exPrefs.slice(0,10).map(id=>(REF.exMap[id]||{}).name_de||id).join(', '))+'</p>':'')+'</section>';
   const G=(D.goals||[]).filter(g=>g.status==='aktiv'); if(G.length) h+='<section class="card"><h2>Ziele</h2><p>'+G.map(g=>esc(g.name)+' '+fmtNum(g.target)+' '+esc(g.unit||'')).join(' · ')+'</p></section>';
   return h; }
 ACT.teamLoad = ()=>teamLoadAthletes();

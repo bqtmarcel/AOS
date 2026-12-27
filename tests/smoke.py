@@ -311,6 +311,8 @@ async def supabase_test(browser):
     uid = '00000000-0000-4000-a000-0000000000aa'
     db = {}   # key -> {data, updated_at, deleted}
     other = '00000000-0000-4000-a000-0000000000bb'
+    evil, kaputt = '00000000-0000-4000-a000-0000000000cc', '00000000-0000-4000-a000-0000000000dd'
+    BOESE = '"><img src=x onerror="window.__xss=1"><b class=xss>'
     team = {'patched': [], 'invites': [], 'rank': {}, 'season': {'games': []}, 'roles': ['athlete', 'admin']}
     coach = {'calls': [], 'status': []}
     sent = {'otp': 0}
@@ -330,7 +332,14 @@ async def supabase_test(browser):
             return await route.fulfill(status=200, json={'id': uid, 'email': 'athlet@test.invalid'})
         if path.startswith('/rest/v1/records') and 'or=(' in path:   # Coach-Übersicht: Datensätze aller Athleten
             return await route.fulfill(status=200, json=[{'athlete_id': other, 'key': 'profile:_', 'data': {'name': 'Spieler B', 'positions': [{'id': 'x', 'code': 'WR', 'name': 'WR', 'weight': 100}]}, 'updated_at': '2026-11-01T00:00:00Z', 'deleted': False},
-                                                          {'athlete_id': other, 'key': 'bodyweight:b1', 'data': {'id': 'b1', 'date': '2026-11-01', 'kg': 80}, 'updated_at': '2026-11-01T00:00:00Z', 'deleted': False}])
+                                                          {'athlete_id': other, 'key': 'bodyweight:b1', 'data': {'id': 'b1', 'date': '2026-11-01', 'kg': 80}, 'updated_at': '2026-11-01T00:00:00Z', 'deleted': False},
+                                                          # Spieler mit eingeschleustem Code bzw. kaputten Daten
+                                                          {'athlete_id': evil, 'key': 'profile:_', 'data': {'name': BOESE, 'positions': [{'id': 'x', 'code': 'WR', 'name': BOESE, 'weight': BOESE}, {'id': 'y', 'code': 'RB', 'name': 'RB', 'weight': BOESE}], 'imported': {'at': '2026-11-01', 'score': BOESE, 'level': BOESE, 'split': BOESE}, 'exPrefs': [BOESE]}, 'updated_at': '2026-11-01T00:00:00Z', 'deleted': False},
+                                                          {'athlete_id': evil, 'key': 'sessions:e1', 'data': {'id': 'e1', 'name': BOESE, 'title': BOESE, 'status': 'absolviert', 'plannedDate': '2026-11-02', 'createdAt': '2026-11-02T10:00:00Z', 'log': {'form': BOESE, 'durationMin': BOESE, 'exercises': [{'name': BOESE, 'sets': [{'reps': BOESE, 'kg': BOESE, 'rpe': BOESE}]}]}}, 'updated_at': '2026-11-02T00:00:00Z', 'deleted': False},
+                                                          {'athlete_id': evil, 'key': 'bodyweight:e1', 'data': {'id': 'e1', 'date': '2026-11-01', 'kg': BOESE}, 'updated_at': '2026-11-01T00:00:00Z', 'deleted': False},
+                                                          {'athlete_id': evil, 'key': 'tests:e1', 'data': {'id': 'e1', 'name': BOESE, 'date': '2026-11-01', 'value': BOESE, 'unit': BOESE, 'reps': BOESE, 'rpe': BOESE}, 'updated_at': '2026-11-01T00:00:00Z', 'deleted': False},
+                                                          {'athlete_id': evil, 'key': 'goals:e1', 'data': {'id': 'e1', 'name': BOESE, 'target': BOESE, 'unit': BOESE, 'status': 'aktiv'}, 'updated_at': '2026-11-01T00:00:00Z', 'deleted': False},
+                                                          {'athlete_id': kaputt, 'key': 'sessions:k1', 'data': {'id': 'k1', 'status': 'absolviert', 'log': {}}, 'updated_at': '2026-11-02T00:00:00Z', 'deleted': False}])
         if path.startswith('/rest/v1/records'):
             if req.method == 'GET':
                 rows = [dict(key=k, **v) for k, v in sorted(db.items())]
@@ -348,7 +357,8 @@ async def supabase_test(browser):
         if path.startswith('/rest/v1/profiles') and req.method == 'PATCH':
             team['patched'].append(json.loads(req.post_data)); return await route.fulfill(status=204, body='')
         if path.startswith('/rest/v1/profiles') and 'select=id,name' in path:
-            return await route.fulfill(status=200, json=[{'id': uid, 'name': 'Admin', 'roles': ['athlete', 'admin'], 'active': True}, {'id': other, 'name': 'Spieler B', 'roles': ['athlete'], 'active': True}])
+            return await route.fulfill(status=200, json=[{'id': uid, 'name': 'Admin', 'roles': ['athlete', 'admin'], 'active': True}, {'id': other, 'name': 'Spieler B', 'roles': ['athlete'], 'active': True},
+                                                          {'id': evil, 'name': BOESE, 'roles': ['athlete'], 'active': True}, {'id': kaputt, 'name': 'Kaputt', 'roles': ['athlete'], 'active': True}])
         if path.startswith('/rest/v1/rpc/admin_users'):
             return await route.fulfill(status=200, json=[{'id': uid, 'email': 'athlet@test.invalid', 'name': 'Admin', 'roles': ['athlete', 'admin'], 'active': True, 'last_sign_in_at': '2026-11-21T10:00:00Z'},
                                                           {'id': other, 'email': 'b@test.invalid', 'name': 'Spieler B', 'roles': ['athlete'], 'active': True, 'last_sign_in_at': None, 'invited_at': '2026-11-21T10:00:00Z'}])
@@ -359,7 +369,8 @@ async def supabase_test(browser):
                 for r in json.loads(req.post_data): team['rank'][(r['athlete_id'], r['discipline'])] = r
                 return await route.fulfill(status=201, body='')
             if req.method == 'DELETE': return await route.fulfill(status=204, body='')
-            return await route.fulfill(status=200, json=list(team['rank'].values()) + [{'athlete_id': other, 'discipline': 'total', 'name': 'Spieler B', 'grp': 'WR', 'value': 400, 'score': 280}])
+            return await route.fulfill(status=200, json=list(team['rank'].values()) + [{'athlete_id': other, 'discipline': 'total', 'name': 'Spieler B', 'grp': 'WR', 'value': 400, 'score': 280},
+                                                          {'athlete_id': other, 'discipline': 'total', 'name': BOESE, 'grp': BOESE, 'value': 1, 'score': 1}])
         if path.startswith('/rest/v1/team_season'):
             if req.method == 'PATCH': team['season'] = json.loads(req.post_data)['data']; return await route.fulfill(status=204, body='')
             return await route.fulfill(status=200, json=[{'data': team['season'], 'updated_at': '2026-11-21T10:00:00Z'}])
@@ -434,6 +445,17 @@ async def supabase_test(browser):
     if 'Spieler B' not in await page.evaluate("document.getElementById('main').textContent"): errors.append('Rangliste: andere Athleten werden nicht angezeigt')
     await page.evaluate("async()=>{ await teamLoadAthletes(); }")
     if not await page.evaluate("(TEAM.athletes||[]).some(a=>a.name==='Spieler B' && a.grp==='WR' && a.hints.length>0)"): errors.append('Coach: Athletenliste oder Hinweise fehlen')
+    # Sicherheit: eingeschleuster Code eines Spielers darf weder in der Rangliste noch in der Coach-Ansicht als HTML landen
+    async def xss(wo):
+        await page.wait_for_timeout(100)
+        if await page.evaluate("!!window.__xss || !!document.querySelector('.xss, img[src=\"x\"]')"): errors.append('Sicherheit: eingeschleuster Code wird ausgegeben – ' + wo)
+    await page.evaluate("render()"); await xss('Rangliste/Athletenliste')
+    if not await page.evaluate("(TEAM.athletes||[]).some(a=>a.id==='%s')" % evil): errors.append('Sicherheit: Testathlet mit eingeschleustem Code fehlt')
+    if not await page.evaluate("(TEAM.athletes||[]).some(a=>a.id==='%s' && a.name==='Kaputt')" % kaputt): errors.append('Coach: ein Athlet mit kaputten Daten fehlt in der Liste')
+    await page.evaluate("()=>{ TEAM.detail='%s'; render(); }" % evil); await xss('Athleten-Detail')
+    await page.evaluate("()=>{ TEAM.detail=null; render(); }")
+    # Zweite Sicherung: Die Seite führt eingefügte Skripte und Ereignis-Attribute gar nicht aus
+    if await page.evaluate("async()=>{ const d=document.createElement('div'); d.innerHTML='<img src=y onerror=\"window.__csp=1\">'; document.body.append(d); const s=document.createElement('script'); s.textContent='window.__csp=1'; document.body.append(s); await new Promise(r=>setTimeout(r,200)); d.remove(); s.remove(); return !!window.__csp; }"): errors.append('Sicherheit: Seite führt eingefügten Code aus (Content-Security-Policy)')
     if await page.evaluate("S.profile.name") == 'Spieler B': errors.append('Coach: fremde Daten sind in den eigenen Bestand geraten')
     await page.evaluate("async()=>{ await adminLoad(); }")
     await page.fill('#ad-name', 'Neu'); await page.fill('#ad-mail', 'neu@test.invalid'); await page.click('[data-act="adInvite"]'); await page.wait_for_timeout(200)

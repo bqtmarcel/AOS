@@ -1,6 +1,6 @@
 -- AOS · automatischer Test der Zugriffsregeln (Roadmap M1.2). Läuft in einer Transaktion und wird zurückgerollt.
 begin;
-select plan(29);
+select plan(33);
 
 -- Hilfsfunktion: Anzahl der Zeilen, die eine Änderung tatsächlich betroffen hat (Zugriffsregeln filtern still)
 create function pg_temp.zeilen(q text) returns int language plpgsql as $f$
@@ -39,7 +39,9 @@ select is(pg_temp.zeilen($q$ update public.profiles set name = 'Athlet A' where 
 reset role; set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-00000000000b","role":"authenticated"}', true);
 insert into public.records (athlete_id, key, data, updated_at) values ('00000000-0000-4000-a000-00000000000b', 'sessions:t2', '{}', now());
-select is((select count(*)::int from public.records), 1, 'Athlet sieht nur eigene Daten');
+insert into public.records (athlete_id, key, data, updated_at) values ('00000000-0000-4000-a000-00000000000b', 'push:_', '{"subs":[]}', now());
+select is((select count(*)::int from public.records), 2, 'Athlet sieht nur eigene Daten');
+select throws_ok($$ insert into public.records (athlete_id, key, data, updated_at) values ('00000000-0000-4000-a000-00000000000b', 'sessions:gross', to_jsonb(repeat('x', 600000)), now()) $$, '23514', null, 'Übergroße Datensätze werden abgelehnt');
 select is((select count(*)::int from public.profiles), 1, 'Athlet sieht nur das eigene Profil');
 select is(pg_temp.zeilen($q$ update public.records set data = '{"fremd":1}' where athlete_id = '00000000-0000-4000-a000-00000000000a' $q$), 0,
   'Athlet ändert keine fremden Daten');
@@ -49,6 +51,7 @@ reset role; set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-00000000000c","role":"authenticated"}', true);
 select is((select count(*)::int from public.records where athlete_id in ('00000000-0000-4000-a000-00000000000a','00000000-0000-4000-a000-00000000000b')), 2,
   'Coach liest die Daten aller Athleten');
+select is((select count(*)::int from public.records where key = 'push:_' and athlete_id = '00000000-0000-4000-a000-00000000000b'), 0, 'Coach sieht keine Push-Abos der Athleten');
 select is(pg_temp.zeilen($q$ update public.records set data = '{"coach":1}' $q$), 0, 'Coach kann nichts ändern');
 select throws_ok($$ insert into public.records (athlete_id, key, data, updated_at) values ('00000000-0000-4000-a000-00000000000a', 'sessions:c', '{}', now()) $$,
   '42501', null, 'Coach kann für Athleten nichts anlegen');
@@ -67,10 +70,16 @@ reset role; set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-00000000000a","role":"authenticated"}', true);
 select lives_ok($$ insert into public.rankings (athlete_id, discipline, name, grp, value, score) values ('00000000-0000-4000-a000-00000000000a','squat','A','RB',150,100) $$, 'Athlet trägt sich in die Rangliste ein');
 select throws_ok($$ insert into public.rankings (athlete_id, discipline, value) values ('00000000-0000-4000-a000-00000000000b','squat',200) $$, '42501', null, 'Athlet trägt niemand anderen ein');
+select throws_ok($$ update public.rankings set grp = '"><img>' where athlete_id = '00000000-0000-4000-a000-00000000000a' $$, '23514', null, 'Rangliste: Gruppe nur als Kürzel');
 select throws_ok($$ select * from public.admin_users() $$, '42501', null, 'Admin-Übersicht nur für den Admin');
 reset role; set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-00000000000b","role":"authenticated"}', true);
 select is((select count(*)::int from public.rankings where athlete_id = '00000000-0000-4000-a000-00000000000a'), 1, 'Andere Athleten sehen die Rangliste');
+reset role; select set_config('request.jwt.claims', '', true);
+update public.profiles set active = false where id = '00000000-0000-4000-a000-00000000000a'; set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-00000000000a","role":"authenticated"}', true);
+select is(pg_temp.zeilen($q$ update public.rankings set value = 1 $q$), 0, 'Gesperrtes Konto ändert keine Ranglisten-Einträge');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-a000-00000000000b","role":"authenticated"}', true);
 select is(pg_temp.zeilen($q$ update public.rankings set value = 1 where athlete_id = '00000000-0000-4000-a000-00000000000a' $q$), 0, 'Fremde Ranglisten-Einträge bleiben unverändert');
 select lives_ok($$ select public.delete_me() $$, 'Athlet löscht sein Konto');
 

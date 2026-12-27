@@ -19,6 +19,15 @@ async function get(p: string) { const r = await fetch(URL + p, { headers: h }); 
 // deno-lint-ignore no-explicit-any
 type Any = any;
 
+// Push-Adressen kommen vom Gerät des Athleten. Gesendet wird nur an die echten Push-Dienste der Browser (Apple, Google,
+// Mozilla, Microsoft) und an höchstens 10 Geräte je Athlet, damit niemand den Server beliebige Adressen aufrufen lässt.
+const PUSH_HOSTS = [/^([a-z0-9-]+\.)*push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^([a-z0-9-]+\.)*push\.services\.mozilla\.com$/, /^([a-z0-9-]+\.)*notify\.windows\.com$/];
+function pushOk(s: Any): boolean {
+  if (!s || typeof s.endpoint !== 'string' || !s.keys) return false;
+  let u; try { u = new globalThis.URL(s.endpoint); } catch { return false; }
+  return u.protocol === 'https:' && !u.port && !u.username && PUSH_HOSTS.some((r) => r.test(u.hostname));
+}
+
 async function loadAthletes() {
   const profs = (await get('/rest/v1/profiles?select=id,name,roles,active')).filter((p: Any) => p.active && (p.roles || []).includes('athlete'));
   const admin = (await get('/rest/v1/profiles?select=id,roles')).find((p: Any) => (p.roles || []).includes('admin'));
@@ -27,7 +36,8 @@ async function loadAthletes() {
   for (const p of profs) {
     const rec = (key: string) => (pr.find((r: Any) => r.athlete_id === p.id && r.key === key) || {}).data;
     const push = rec('push:_') || {};
-    if (!(push.subs || []).length) continue;
+    push.subs = (Array.isArray(push.subs) ? push.subs : []).filter(pushOk).slice(-10);
+    if (!push.subs.length) continue;
     const rows = await get(`/rest/v1/records?select=key,data&deleted=is.false&athlete_id=eq.${p.id}&key=like.sessions:*`);
     // Versandstatus: Schlüssel des Admins wie bisher (ohne Präfix), alle anderen mit Konto-ID
     res.push({ id: admin && admin.id === p.id ? '' : p.id, name: p.name || '', push, pushAgenda: rec('pushag:_') || {}, sessions: rows.map((r: Any) => r.data) });

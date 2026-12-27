@@ -1,6 +1,6 @@
 -- AOS · Zugriffsregeln Coach-Chat (Roadmap C3): Chats sind privat, schreiben nur der Server.
 begin;
-select plan(17);
+select plan(20);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-4000-b000-00000000000a', 'ca@test.invalid', 'authenticated', 'authenticated'),
@@ -12,7 +12,10 @@ update public.profiles set roles = array['coach','admin'] where id = '00000000-0
 set local role service_role;
 insert into public.coach_messages (athlete_id, rolle, text) values ('00000000-0000-4000-b000-00000000000a', 'athlet', 'Donnerstag geht nicht');
 insert into public.coach_vorschlaege (athlete_id, aktion, parameter) values ('00000000-0000-4000-b000-00000000000a', 'tag_frei', '{"datum":"2027-01-14"}');
+select ok(public.coach_anfrage('00000000-0000-4000-b000-00000000000a', 2), 'Erste Anfrage des Tages ist frei');
 select lives_ok($$ select public.coach_zaehlen('00000000-0000-4000-b000-00000000000a', 1000, 200, 0.0015) $$, 'Server zählt den Verbrauch');
+select ok(public.coach_anfrage('00000000-0000-4000-b000-00000000000a', 2), 'Zweite Anfrage ist frei');
+select ok(not public.coach_anfrage('00000000-0000-4000-b000-00000000000a', 2), 'Über dem Tageslimit lehnt die Datenbank ab');
 select lives_ok($$ select public.coach_zaehlen('00000000-0000-4000-b000-00000000000a', 1000, 200, 0.0015) $$, 'Server zählt ein zweites Mal');
 select is((select anfragen from public.coach_nutzung where athlete_id = '00000000-0000-4000-b000-00000000000a'), 2, 'Zweite Anfrage desselben Tages wird hochgezählt');
 

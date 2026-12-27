@@ -22,6 +22,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (url.includes('/rest/v1/coach_nutzung')) return J([{ kosten_usd: state.monatUsd }]);
   if (url.includes('/rest/v1/records')) { state.recordsAuth = h.Authorization; const r = JSON.parse(JSON.stringify(rows)); if (!state.chatAn) r.find(x => x.key === 'profile:_').data.coachChat = { an: false }; return J(r); }
   if (url.includes('/rest/v1/coach_messages') && m === 'GET') return J([]);
+  if (url.includes('/rest/v1/rpc/coach_anfrage')) { state.reserviert = JSON.parse(init.body); return J(state.frei !== false); }
   if (url.includes('/rest/v1/rpc/coach_zaehlen')) { state.gespeichert.push(['zaehlen', '', JSON.parse(init.body)]); return J(null); }
   if (url.includes('/rest/v1/coach_')) { const b = JSON.parse(init.body); state.gespeichert.push([url.split('/rest/v1/')[1].split('?')[0], m, b]); return J([Object.assign({ id: state.gespeichert.length }, b)]); }
   if (url.includes('api.anthropic.com')) { state.llm++; const b = JSON.parse(init.body);
@@ -40,7 +41,8 @@ let r = await call('Bearer schlecht', { text: 'hallo' }); ok(r.status === 401, '
 state.chatAn = false; r = await call('Bearer gut', { text: 'hallo' }); ok(r.status === 403, 'Chat im Profil aus: 403');
 state.chatAn = true; state.heute = 30; r = await call('Bearer gut', { text: 'hallo' }); let j = await r.json(); ok(j.limit && state.llm === 0, 'Tageslimit: kein Modellaufruf');
 state.heute = 0; state.monatUsd = 25; r = await call('Bearer gut', { text: 'hallo' }); j = await r.json(); ok(j.limit && state.llm === 0, 'Monatsbudget: kein Modellaufruf');
-state.monatUsd = 0; r = await call('Bearer gut', { text: 'Ich hab ab jetzt nur noch eine Dreiviertelstunde' }); j = await r.json();
+state.monatUsd = 0; state.frei = false; r = await call('Bearer gut', { text: 'hallo' }); j = await r.json(); ok(j.limit && state.llm === 0 && state.reserviert.grenze === 30, 'Gleichzeitige Anfragen: Datenbank lehnt ab, kein Modellaufruf');
+state.frei = true; r = await call('Bearer gut', { text: 'Ich hab ab jetzt nur noch eine Dreiviertelstunde' }); j = await r.json();
 ok(r.status === 200 && j.vorschlag && j.vorschlag.aktion === 'einheitsdauer' && j.vorschlag.id, 'Antwort mit Vorschlag · ' + j.antwort);
 ok(state.recordsAuth === 'Bearer gut', 'Daten mit dem Token des Athleten geladen (Zugriffsregeln greifen)');
 const art = state.gespeichert.map(x => x[0] + (x[1] ? ':' + x[1] : ''));

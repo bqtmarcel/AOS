@@ -57,6 +57,9 @@ Deno.serve(async (req) => {
 
     // ---- Engine + Sprachmodell ----
     const ctx = kontext({ rows, docs: D, team: team[0]?.data || null, planner: p.planner, heute: wien() });
+    // Anfrage vor dem Modellaufruf zählen (in einem Schritt in der Datenbank): gleichzeitige Anfragen kommen nicht am Tageslimit vorbei
+    const frei = await srv('/rest/v1/rpc/coach_anfrage', { method: 'POST', body: JSON.stringify({ a: me.id, grenze: cfg.limit_tag }) }).then(json);
+    if (frei !== true) return out(200, { antwort: 'Für heute ist dein Chat-Limit erreicht (' + cfg.limit_tag + ' Nachrichten). Morgen geht es weiter – dein Plan läuft wie gewohnt.', vorschlag: null, limit: true });
     const rufeModell = async (b: unknown) => {
       for (let v = 0; v < 2; v++) {
         const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': LLM_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify(b) });

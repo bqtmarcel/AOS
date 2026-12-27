@@ -10,6 +10,9 @@ on:
 
 concurrency: { group: supabase, cancel-in-progress: false }
 
+permissions:
+  contents: read
+
 jobs:
   db:
     runs-on: ubuntu-latest
