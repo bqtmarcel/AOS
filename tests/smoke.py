@@ -289,6 +289,9 @@ async def zwei_geraete_test(browser, sbr, errors):
     await b.fill('#s-0-1-reps', '4'); await b.evaluate(sync); await a.evaluate(sync)
     soll(await a.evaluate(val, [1, 'reps']), 4, 'offenes iPhone übernimmt den Satz vom Laptop nicht')
     soll(await a.input_value('#s-0-1-reps'), '4', 'Satz vom Laptop wird am iPhone nicht angezeigt')
+    # Zusammengeführter Stand ist immer jünger als beide Ausgangsstände (sonst ging bei gleicher Millisekunde ein Satz verloren)
+    soll(await a.evaluate("""()=>{ const t=new Date(Date.now()+60000).toISOString(); const d=(dev,sav,x)=>({draft:{dev,savedAt:sav,base:'',exercises:[{name:'x',sets:[x]}]}});
+        const m=draftMerge(d('a',t,{reps:5}), d('b',t,{kg:60}), 'a'); return !!m && m.draft.savedAt>t && m.draft.exercises[0].sets[0].kg===60; }"""), True, 'zusammengeführter Stand ist nicht jünger')
     # Beide tragen gleichzeitig verschiedene Sätze ein: beide bleiben erhalten
     await a.fill('#s-0-1-kg', '62'); await b.fill('#s-0-2-reps', '3')
     await b.evaluate(sync); await a.evaluate(sync); await b.evaluate(sync)

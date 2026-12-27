@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AOS">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tY6iyrk9Zfln+Fx/mKTwSqbGtM3B+pwv0Z9yDH4Nckk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://sraocwhvkisomjjoqznr.supabase.co https://world.openfoodfacts.org https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-DWPl+tYcuyv3TWsUqHM/lcoSvLbecxjeuYBIw3h4cDM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://sraocwhvkisomjjoqznr.supabase.co https://world.openfoodfacts.org https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>AOS – Athlete Operating System</title>
 <style>
@@ -743,7 +743,9 @@ function draftMerge(win, lose, me){
     fill(e, le, ['note','fast']);
     le.sets.forEach((x,j)=>{ if(e.sets[j]) fill(e.sets[j], x, SET_KEYS.concat('rs')); else if(setHasData(x)){ e.sets.push(clone(x)); ch=true; } }); });
   if(!ch) return null;
-  d.base=[w.savedAt,l.savedAt,w.base||'',l.base||''].sort().pop(); d.dev=me; d.savedAt=new Date().toISOString(); return out;
+  d.base=[w.savedAt,l.savedAt,w.base||'',l.base||''].sort().pop(); d.dev=me;
+  // immer jünger als beide Stände: Bei gleicher Millisekunde hielte applyMerged die offene Eingabe für aktuell und überschriebe den ergänzten Satz
+  d.savedAt=new Date(Math.max(Date.now(), (Date.parse(w.savedAt)||0)+1, (Date.parse(l.savedAt)||0)+1)).toISOString(); return out;
 }
 
 /* Zusammenführen: lokaler Stand L + entfernter Stand R → neuer Stand + Bericht */
