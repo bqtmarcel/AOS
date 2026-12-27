@@ -9,7 +9,7 @@ Läuft auf dem iPhone (Safari „Zum Home-Bildschirm“) und im Browser am Lapto
 |---|---|---|
 | `bqtmarcel/AOS` (dieses Repo) | öffentlich, GitHub Pages | App-Code `index.html`, Engine `engine/aos-engine.js` (auch auf dem Server), Service Worker, Manifest, Icons, Supabase-Struktur (`supabase/`), Tests, Werkzeuge, Roadmap |
 | Supabase (Projekt in Frankfurt) | privat, Login per Einladung | Daten aller Athleten (`records`), Profile und Rollen (`profiles`), Teamdaten (`team_season`), Ranglisten |
-| `bqtmarcel/AOS_DATA` | **privat** | Planerregeln (`planner/`), Übungs-, Lebensmittel- und Rezeptdatenbank (`db/`), Spezifikationen (`docs/`), Push-Versand, wöchentliches Backup der Datenbank, Archiv des alten Datenstands |
+| `bqtmarcel/AOS_DATA` | **privat** | Planerregeln (`planner/`), Übungs-, Lebensmittel- und Rezeptdatenbank (`db/`), Spezifikationen (`docs/`), Push-Versand, tägliches Backup der Datenbank (Action), Archiv des alten Datenstands |
 
 **In diesem Repo stehen keine persönlichen Daten** (keine Körperwerte, Tests, Lasten, Pläne, Ernährungsangaben). Die App startet mit einem neutralen Stand; alles Persönliche kommt nach dem Login aus Supabase.
 
@@ -36,7 +36,7 @@ Die Rechte erzwingt die Datenbank (Row Level Security, `supabase/migrations/`), 
 - Abgleich auch beim Start, beim Zurückkehren in die App und sobald wieder Netz da ist. Ohne Netz (z. B. im Gym) wird auf dem Gerät gepuffert.
 - Zusammenführen pro Datensatz: Die jüngste Änderung gewinnt, Löschungen werden übertragen.
 - Profil → AOS-Konto: eigene Daten herunterladen, Konto samt Daten löschen.
-- Backup: Die Action „Supabase“ im Datenrepo exportiert jeden Sonntag alle Tabellen nach `AOS_DATA/backup/supabase.json`.
+- Backup: Die Action „Supabase“ im Datenrepo sichert jede Nacht Konten und Daten (ohne Chats), 30 Tage aufbewahrt. Wiederherstellung: `AOS_DATA/docs/WIEDERHERSTELLUNG.md`.
 - Seit 21.11.2026 gibt es keine Speicherung über GitHub-Token mehr; `AOS_DATA/aos-data.json` ist nur noch Archiv.
 
 ## Planung

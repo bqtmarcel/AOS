@@ -81,7 +81,7 @@ Damit kann GitHub später die Datenbankstruktur automatisch anlegen und ändern.
 
 ## 8. Secrets im Repo `bqtmarcel/AOS_DATA` eintragen
 
-Für das wöchentliche Backup und die einmalige Übernahme deiner Daten.
+Für das tägliche Backup und die einmalige Übernahme deiner Daten.
 
 1. In Supabase: **Project Settings** → **API Keys** → unter **Secret keys** den Schlüssel `sb_secret_…` aufdecken und kopieren.
 2. [github.com/bqtmarcel/AOS_DATA](https://github.com/bqtmarcel/AOS_DATA) → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**:
@@ -104,5 +104,5 @@ Mehr braucht Claude nicht. Damit ist Roadmap-Task 0.2 erledigt und M1 kann start
 
 ## Gut zu wissen
 
-- **Pausieren:** Im Free-Plan pausiert Supabase ein Projekt nach 7 Tagen ohne Nutzung. Durch das tägliche Training und das wöchentliche Backup (Roadmap M1.8) passiert das nicht. Falls doch: im Dashboard **Resume project** – die Daten bleiben erhalten.
+- **Pausieren:** Im Free-Plan pausiert Supabase ein Projekt nach 7 Tagen ohne Nutzung. Durch das tägliche Training und das tägliche Backup (Roadmap H8) passiert das nicht. Falls doch: im Dashboard **Resume project** – die Daten bleiben erhalten.
 - **E-Mails für Einladungen:** Der eingebaute E-Mail-Versand von Supabase schickt Login-Links nur an Mitglieder deiner Supabase-Organisation (also nur an dich) und höchstens 2 pro Stunde. Für dich allein reicht das. Bevor Teamkollegen eingeladen werden, kommt ein eigener E-Mail-Anbieter dazu (Roadmap M4.12): Anleitung in [`EMAIL_VERSAND.md`](EMAIL_VERSAND.md).

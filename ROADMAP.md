@@ -21,12 +21,12 @@ Fachliche Details: Spezifikationen in `AOS_DATA/docs`. Dieses Repo ist öffentli
 - [x] **H5** Tageslimit im Coach-Chat lässt sich nicht mehr durch gleichzeitige Anfragen umgehen (schützt das Kostenbudget) ✅ 27.12.2026
 - [x] **H6** GitHub Actions „Datenbank“ und „Klicktest“ nur noch mit Leserechten aufs Repo ✅ 27.12.2026
 - [ ] **M4.12** 👤 Eigenen E-Mail-Versand einrichten nach [`docs/EMAIL_VERSAND.md`](docs/EMAIL_VERSAND.md). Ohne ihn bekommen Spieler keine Einladung
-- [ ] **H7** Veröffentlichung erst nach grünem Klicktest: Heute geht jeder Push sofort an alle Nutzer, auch wenn der Test fehlschlägt. Danach stellt der Admin einmal die Quelle von GitHub Pages um (👤)
-- [ ] **H8** Backup: täglich statt wöchentlich, inklusive Ranglisten, Wiederherstellung einmal durchspielen. Gelöschte Konten müssen auch aus alten Backups verschwinden (heute bleiben sie in der Git-Historie des Datenrepos)
-- [ ] **H9** Fremde Bausteine in den GitHub Actions auf feste Versionen setzen (vor allem `supabase/setup-cli`, läuft neben den geheimen Schlüsseln)
+- [ ] **H7** 👤 GitHub Pages umstellen: Settings → Pages → Source → **GitHub Actions** (einmalig, ein Tipp). Alles andere ist fertig und geprüft: Die Action „Klicktest“ testet, spielt dann die Datenbank ein und veröffentlicht erst danach. Bis zur Umstellung geht jeder Push weiter sofort an alle Nutzer
+- [x] **H8** Backup jede Nacht statt wöchentlich, mit Konten und Ranglisten, 30 Tage aufbewahrt und dann automatisch gelöscht (nicht mehr in der Git-Historie, gelöschte Konten verschwinden damit auch aus den Backups). Wiederherstellung per Action, Anleitung `AOS_DATA/docs/WIEDERHERSTELLUNG.md`; in einer lokalen Nachbildung durchgespielt, Inhalt danach identisch ✅ 27.12.2026
+- [x] **H9** Fremde Bausteine in den GitHub Actions beider Repos auf feste Versionen gesetzt ✅ 27.12.2026
 - [ ] **H10** 👤 Zwei-Faktor-Anmeldung bei GitHub, Supabase und im E-Mail-Konto prüfen; alten GitHub-Token löschen (Settings → Developer settings → Personal access tokens)
-- [ ] **H11** Beim Abmelden anbieten, die Daten auf dem Gerät zu löschen (heute bleiben sie auch auf geteilten Geräten liegen)
-- [ ] **H12** Persönliche Planungs- und Ernährungsregeln im Konto (`profiles`) nur für den Athleten selbst lesbar machen
+- [x] **H11** Abmelden bietet „Abmelden und hier löschen“ für geteilte Geräte: sichert zuerst alles im Konto, entfernt dann Daten und Erinnerungen vom Gerät. Ohne Verbindung wird nichts gelöscht ✅ 27.12.2026
+- [x] **H12** Persönliche Planungs- und Ernährungsregeln liest nur noch der Athlet selbst; Coach und Admin sehen im Konto nur Name, Rollen und Status ✅ 27.12.2026
 
 ## Stufe 2 · Pilot
 
@@ -68,5 +68,5 @@ Der Chat ist fertig gebaut, aber nicht nötig für den Start. Ohne API-Schlüsse
 | Risiko | Gegenmaßnahme |
 |---|---|
 | Ein Fehler trifft alle Athleten sofort | Klicktest vor jedem Push, bei Problemen zurück auf den letzten Stand; dauerhaft H7 |
-| Datenverlust | Wöchentliches Backup, Daten zusätzlich auf den Geräten; dauerhaft H8 |
+| Datenverlust | Tägliches Backup, Daten zusätzlich auf den Geräten, geprobte Wiederherstellung |
 | Positionspläne passen fachlich nicht | Prüfung M3.9 und Pilot vor der Freigabe |

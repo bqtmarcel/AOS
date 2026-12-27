@@ -3,12 +3,10 @@ name: Datenbank
 # Legt die Datenbankstruktur in Supabase an bzw. aktualisiert sie (supabase/migrations)
 # und prüft danach die Zugriffsregeln (supabase/tests). Zugangsdaten nur aus den GitHub-Secrets.
 on:
-  push:
-    branches: [main]
-    paths: ['supabase/**', '.github/workflows/supabase.yml']
-  workflow_dispatch:
+  workflow_call:       # von der Action „Klicktest“, wenn sich supabase/ geändert hat und alle Tests grün sind
+  workflow_dispatch:   # von Hand, z. B. nach neuen Secrets
 
-concurrency: { group: supabase, cancel-in-progress: false }
+concurrency: { group: datenbank, cancel-in-progress: false }
 
 permissions:
   contents: read
@@ -21,15 +19,15 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Secrets vorhanden?
         run: |
           for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF; do
             if [ -z "${!v}" ]; then echo "::error::GitHub-Secret $v fehlt"; exit 1; fi
           done
           if [ "$SUPABASE_PROJECT_REF" != "sraocwhvkisomjjoqznr" ]; then echo "::error::SUPABASE_PROJECT_REF passt nicht zur Projekt-URL"; exit 1; fi
-      - uses: supabase/setup-cli@v1
-        with: { version: latest }
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with: { version: 2.122.1 }
       - name: Mit dem Projekt verbinden
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF" -p "$SUPABASE_DB_PASSWORD"
       - name: Login einstellen

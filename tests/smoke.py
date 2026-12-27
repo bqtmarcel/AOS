@@ -318,7 +318,8 @@ async def supabase_test(browser):
     BOESE = '"><img src=x onerror="window.__xss=1"><b class=xss>'
     team = {'patched': [], 'invites': [], 'rank': {}, 'season': {'games': []}, 'roles': ['athlete', 'admin']}
     coach = {'calls': [], 'status': []}
-    sent = {'otp': 0}
+    sent = {'otp': 0, 'wipe_fail': False}
+    errors_h12 = []
     async def sbr(route):
         req = route.request; url = req.url; path = url.split('.supabase.co')[1]
         if path.startswith('/auth/v1/otp'):
@@ -347,6 +348,7 @@ async def supabase_test(browser):
             if req.method == 'GET':
                 rows = [dict(key=k, **v) for k, v in sorted(db.items())]
                 return await route.fulfill(status=200, json=rows)
+            if req.method == 'POST' and sent['wipe_fail']: return await route.fulfill(status=500, json={'message': 'nicht erreichbar'})
             if req.method == 'POST':
                 for r in json.loads(req.post_data):
                     if r['athlete_id'] != uid: return await route.fulfill(status=403, json={'message': 'row-level security'})
@@ -362,6 +364,7 @@ async def supabase_test(browser):
         if path.startswith('/rest/v1/profiles') and 'select=id,name' in path:
             return await route.fulfill(status=200, json=[{'id': uid, 'name': 'Admin', 'roles': ['athlete', 'admin'], 'active': True}, {'id': other, 'name': 'Spieler B', 'roles': ['athlete'], 'active': True},
                                                           {'id': evil, 'name': BOESE, 'roles': ['athlete'], 'active': True}, {'id': kaputt, 'name': 'Kaputt', 'roles': ['athlete'], 'active': True}])
+        if path.startswith('/rest/v1/profiles') and ('planner' in path or 'nutrition' in path or 'select=*' in path): errors_h12.append(path)
         if path.startswith('/rest/v1/rpc/admin_users'):
             return await route.fulfill(status=200, json=[{'id': uid, 'email': 'athlet@test.invalid', 'name': 'Admin', 'roles': ['athlete', 'admin'], 'active': True, 'last_sign_in_at': '2026-11-21T10:00:00Z'},
                                                           {'id': other, 'email': 'b@test.invalid', 'name': 'Spieler B', 'roles': ['athlete'], 'active': True, 'last_sign_in_at': None, 'invited_at': '2026-11-21T10:00:00Z'}])
@@ -508,6 +511,18 @@ async def supabase_test(browser):
     await page.fill('#sb-otp', '123456'); await page.click('[data-act="sbVerify"]'); await page.wait_for_timeout(500)
     if await page.evaluate("!!document.getElementById('onboarding') || !!ui.ob"): errors.append('Zweites Gerät: Onboarding erscheint trotz eingerichtetem Konto')
     if await page.evaluate("S.profile.name") != 'Eingerichtet': errors.append('Zweites Gerät: Profil kam nicht aus Supabase')
+    # Abmelden auf einem geteilten Gerät: ohne gespeicherte Eingaben wird nichts gelöscht, sonst alles außer Ständen anderer Konten
+    fremd = 'aos-data-v1-00000000-0000-4000-a000-0000000000ee'
+    await page.evaluate("k=>{ localStorage.setItem(k,'{}'); S.bodyweight.push({id:'wipe1',date:todayISO(),kg:91}); save(); }", fremd)
+    sent['wipe_fail'] = True
+    await page.evaluate("ACT.sbLogout()"); await page.click('#dlg [data-act="sbLogoutWipe"]'); await page.wait_for_timeout(700)
+    if not await page.evaluate("sbReady() && !!localStorage.getItem(AOS_KEY)"): errors.append('Abmelden und löschen: Daten gelöscht, obwohl sie nicht gespeichert waren')
+    sent['wipe_fail'] = False
+    await page.evaluate("ACT.sbLogout()"); await page.click('#dlg [data-act="sbLogoutWipe"]'); await page.wait_for_timeout(1800)
+    if 'bodyweight:wipe1' not in db: errors.append('Abmelden und löschen: letzte Eingabe kam nicht ins Konto')
+    rest = await page.evaluate("()=>({ an:sbReady(), kg:S.bodyweight.length, mail:JSON.stringify(localStorage).includes('test.invalid'), fremd:!!localStorage.getItem('%s') })" % fremd)
+    if rest != {'an': False, 'kg': 0, 'mail': False, 'fremd': True}: errors.append('Abmelden und löschen: falscher Rest auf dem Gerät: ' + str(rest))
+    if errors_h12: errors.append('App liest persönliche Regeln direkt aus profiles: ' + str(errors_h12[:2]))
     await ctx.close()
     await zwei_geraete_test(browser, sbr, errors)
     # Reines Coach-Konto: Coach-Onboarding, nur Team und Profil, Athletenliste nach eigenen Gruppen

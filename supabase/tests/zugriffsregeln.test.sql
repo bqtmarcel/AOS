@@ -1,6 +1,6 @@
 -- AOS · automatischer Test der Zugriffsregeln (Roadmap M1.2). Läuft in einer Transaktion und wird zurückgerollt.
 begin;
-select plan(33);
+select plan(38);
 
 -- Hilfsfunktion: Anzahl der Zeilen, die eine Änderung tatsächlich betroffen hat (Zugriffsregeln filtern still)
 create function pg_temp.zeilen(q text) returns int language plpgsql as $f$
@@ -15,6 +15,8 @@ update public.profiles set roles = array['coach'] where id = '00000000-0000-4000
 
 select is((select count(*)::int from public.profiles where id in ('00000000-0000-4000-a000-00000000000a','00000000-0000-4000-a000-00000000000b','00000000-0000-4000-a000-00000000000c')),
   3, 'Neue Konten bekommen automatisch ein Profil');
+
+update public.profiles set planner = '{"von":"A"}' where id = '00000000-0000-4000-a000-00000000000a';
 
 -- ---- Athlet A ----
 set local role authenticated;
@@ -34,6 +36,9 @@ select is((select count(*)::int from public.team_season), 1, 'Athlet liest die T
 select is(pg_temp.zeilen($q$ update public.team_season set data = '{"x":1}' $q$), 0, 'Athlet ändert keine Teamdaten');
 select is(pg_temp.zeilen($q$ update public.profiles set name = 'Athlet A' where id = '00000000-0000-4000-a000-00000000000a' $q$), 1,
   'Athlet ändert den eigenen Namen (Trigger feuert trotz entzogener Aufrufrechte)');
+
+select is((select planner->>'von' from public.meine_regeln()), 'A', 'Athlet liest die eigenen Planungsregeln');
+select throws_ok($$ update public.profiles set planner = '{}' where id = '00000000-0000-4000-a000-00000000000a' $$, '42501', null, 'Planungsregeln lassen sich nicht über das Profil ändern');
 
 -- ---- Athlet B ----
 reset role; set local role authenticated;
@@ -58,9 +63,13 @@ select throws_ok($$ insert into public.records (athlete_id, key, data, updated_a
 select is(pg_temp.zeilen($q$ update public.profiles set name = 'x' where id = '00000000-0000-4000-a000-00000000000a' $q$), 0,
   'Coach ändert keine Profile anderer');
 
+select is((select count(*)::int from (select id, name, roles, active from public.profiles) p where p.id = '00000000-0000-4000-a000-00000000000a'), 1, 'Coach sieht Name, Rollen und Status');
+select throws_ok($$ select planner, nutrition from public.profiles $$, '42501', null, 'Coach liest keine persönlichen Planungs- und Ernährungsregeln');
+
 -- ---- ohne Anmeldung ----
 reset role; set local role anon;
 select throws_ok($$ select count(*) from public.records $$, '42501', null, 'Ohne Anmeldung kein Zugriff');
+select throws_ok($$ select * from public.meine_regeln() $$, '42501', null, 'Ohne Anmeldung keine Planungsregeln');
 select throws_ok($$ select private.has_role('admin') $$, '42501', null, 'Ohne Anmeldung keine Rollen-Abfrage');
 
 reset role;

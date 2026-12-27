@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AOS">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-DWPl+tYcuyv3TWsUqHM/lcoSvLbecxjeuYBIw3h4cDM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://sraocwhvkisomjjoqznr.supabase.co https://world.openfoodfacts.org https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JRKJpWlo5BKrzwaf8wLL3CKYMOCf/NHC6xT4Z9n1HgQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src https://sraocwhvkisomjjoqznr.supabase.co https://world.openfoodfacts.org https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>AOS – Athlete Operating System</title>
 <style>
@@ -3268,7 +3268,7 @@ function pushSection(){
   b+=PUSH_KINDS.map(([k,l,d])=>'<div class="row" style="flex-wrap:nowrap;align-items:flex-end;gap:10px"><div style="flex:1;min-width:0"><label>'+esc(l)+'</label><div class="small muted">'+esc(d)+'</div><div>'+
     chipBtn('pushTog',k,'1','An',!!P.on[k])+chipBtn('pushTog',k,'0','Aus',!P.on[k])+'</div></div>'+
     '<div style="width:110px">'+sel('push-h-'+k,'Uhrzeit',PUSH_HOURS.map(h=>[h,pad(h)+':00']),P.hours[k],'data-chg="pushHour" data-k="'+k+'"'+(P.on[k]?'':' disabled'))+'</div></div>').join('');
-  b+='<p class="small muted">Tageserinnerungen nur an Trainingstagen laut Plan, der Wochenrückblick sonntags. Der Versand läuft stündlich über eine GitHub Action im Datenrepo und kann ein paar Minuten später ankommen. Nach dem Aktivieren kommt innerhalb einer Stunde eine Bestätigung.</p>';
+  b+='<p class="small muted">Tageserinnerungen nur an Trainingstagen laut Plan, der Wochenrückblick sonntags. Der Versand läuft stündlich und kann ein paar Minuten später ankommen. Nach dem Aktivieren kommt innerhalb einer Stunde eine Bestätigung.</p>';
   return pdet('push','Erinnerungen', here?'aktiv':(n?n+' Gerät'+(n>1?'e':''):'aus'), b);
 }
 ACT.pushOn = async ()=>{
@@ -3493,10 +3493,21 @@ ACT.sbVerify = async ()=>{ const token=val('sb-otp').replace(/\s/g,''); if(token
       if(!sbUid()){ const u=await sbRaw('GET','/auth/v1/user',null,null,sb.sess.access_token); sb.sess.user={ id:u.id, email:u.email }; sb.email=u.email; sbStore(); } }
     sb.codeSent=false; sbOwnerCheck(); render(); toast('Angemeldet'); await teamMe(); await sbSync('login'); sbRefLoad(true);
   }catch(e){ toast(e.status===403||e.status===400?'Code falsch, abgelaufen oder schon verwendet.':e.message); } };
-ACT.sbLogout = ()=>confirmDlg('Abmelden?','Die Daten bleiben auf diesem Gerät und in Supabase. Der Abgleich mit Supabase pausiert, bis du dich wieder anmeldest.','Abmelden',async ()=>{
+ACT.sbLogout = ()=>openDlg('Abmelden?','<p>Deine Daten bleiben in deinem AOS-Konto.</p><p><strong>Eigenes Gerät:</strong> „Abmelden“ – die Daten bleiben zusätzlich auf diesem Gerät.</p><p><strong>Geteiltes oder fremdes Gerät:</strong> „Abmelden und hier löschen“ – entfernt deine Daten und die Erinnerungen von diesem Gerät.</p>',
+  '<button data-act="closeDlg">Abbrechen</button><button data-act="sbLogoutWipe">Abmelden und hier löschen</button><button class="primary" data-act="sbLogoutOk">Abmelden</button>');
+/* Eigene Daten vom Gerät entfernen. Beiseitegelegte Stände anderer Konten (AOS_KEY-<id>) bleiben: Sie können noch nicht abgeglichen sein. */
+function deviceWipe(){ try{ const other=/^aos-data-v1-[0-9a-f]{8}-[0-9a-f-]{27}$/; Object.keys(localStorage).filter(k=>k.startsWith('aos-') && (!other.test(k) || k===AOS_KEY+'-'+sbUid())).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
+/* Erst alles sichern, dann löschen. Fehlt das Netz oder klappt das Speichern nicht, wird nichts gelöscht. */
+ACT.sbLogoutWipe = async ()=>{ closeDlg(); toast('Wird gespeichert …');
+  draftPersist(); await ACT.pushOff();
+  for(let i=0;i<100 && sb.syncing;i++) await new Promise(r=>setTimeout(r,100));
+  const ok=await sbSync('abmelden'); if(!ok || sb.dirty){ toast('Nicht gelöscht: Deine letzten Eingaben sind noch nicht im Konto gespeichert. Bitte mit Internetverbindung nochmal versuchen.'); return; }
+  try{ await sbRaw('POST','/auth/v1/logout?scope=local',{}, null, sb.sess.access_token); }catch(e){}
+  clearTimeout(sb.timer); clearTimeout(DRAFT_T); deviceWipe(); storageOK=false; sb.sess=null; ui.draft=null; location.reload(); };   // storageOK=false: bis zum Neuladen schreibt nichts mehr aufs Gerät
+ACT.sbLogoutOk = async ()=>{ closeDlg();
   try{ if(sbReady() && sb.dirty) await sbSync('abmelden'); }catch(e){}   // offene Änderungen vorher speichern
   try{ if(sbReady()) await sbRaw('POST','/auth/v1/logout',{}, null, sb.sess.access_token); }catch(e){}
-  sb.sess=null; sb.state='aus'; sbStore(); render(); });
+  sb.sess=null; sb.state='aus'; sbStore(); render(); };
 ACT.sbSyncNow = async ()=>{ const ok=await sbSync('manuell'); if(ok){ toast('Abgeglichen'); refLoad(true); } };
 ACT.sbBack = ()=>{ sb.codeSent=false; render(); };
 ACT.sbHaveCode = ()=>{ sb.codeSent=true; render(); };
@@ -3559,12 +3570,12 @@ async function sbRefLoad(force){
   if(!force && REF.at && Date.now()-new Date(REF.at).getTime() < 10*60*1000) return true;
   REF.loading=true;
   try{
-    const [pr, docs, team]=await Promise.all([ sbApi('GET','/rest/v1/profiles?select=planner,nutrition&id=eq.'+sbUid()), sbApi('GET','/rest/v1/ref_docs?select=name,data'), sbTeam() ]);
+    const [pr, docs, team]=await Promise.all([ sbApi('POST','/rest/v1/rpc/meine_regeln',{}), sbApi('GET','/rest/v1/ref_docs?select=name,data'), sbTeam() ]);
     const D=Object.fromEntries(docs.map(d=>[d.name,d.data]));
     const own=(pr[0]&&pr[0].planner)||null; const plan=(D.planer||own) ? Object.assign({}, clone(D.planer||{}), clone(own||{})) : null;   // allgemein + persönlich
     if(!plan || !D.uebungen) throw new Error('Plan oder Übungsdatenbank fehlen in Supabase.');
     sbTeamOverlay(plan, team);
-    const more={ nut:pr[0].nutrition||null, food:D.lebensmittel||null, recipes:D.rezepte||null };
+    const more={ nut:(pr[0]&&pr[0].nutrition)||null, food:D.lebensmittel||null, recipes:D.rezepte||null };
     refSet(plan, D.uebungen, new Date().toISOString(), more); REF.error=''; REF.nutError=more.nut&&more.food?'':'Ernährungsdaten fehlen in Supabase.';
     try{ localStorage.setItem(REF_KEY, JSON.stringify({ plan, ex:D.uebungen, at:REF.at, nut:REF.nut, food:REF.food, recipes:REF.recipes })); }catch(e){}
     return true;
@@ -3761,8 +3772,7 @@ function teamViews(){ if(pureCoach()) return [['team','Team'],['profil','Profil'
 /* ---------- Konto (M4.4): Daten exportieren, Konto löschen ---------- */
 ACT.acctDelete = ()=>confirmDlg('Konto löschen','Dein AOS-Konto und alle deine Daten in Supabase werden endgültig gelöscht (Einheiten, Tests, Gewicht, Profil, Ranglisten-Einträge). Lade vorher eine Sicherung herunter, wenn du sie behalten willst. Das kann nicht rückgängig gemacht werden.','Endgültig löschen', async ()=>{
   try{ await sbApi('POST','/rest/v1/rpc/delete_me',{}); }catch(e){ toast(e.message); return; }
-  sb.sess=null; sb.state='aus'; sbStore(); try{ localStorage.removeItem(AOS_KEY); localStorage.removeItem(OWNER_KEY); }catch(e){}
-  S=freshData(); syncInit(); save(true); TEAM.roles=[]; render(); toast('Konto gelöscht'); }, true);
+  clearTimeout(sb.timer); clearTimeout(DRAFT_T); deviceWipe(); storageOK=false; sb.sess=null; ui.draft=null; toast('Konto gelöscht'); setTimeout(()=>location.reload(), 1200); }, true);
 
 /* ---------- Anzeige ---------- */
 function fmtSyncTime(iso){ if(!iso) return ''; const d=new Date(iso); const t=pad(d.getHours())+':'+pad(d.getMinutes()); return isoOf(d)===todayISO()?t:fmtDateShort(isoOf(d))+' '+t; }
